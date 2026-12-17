@@ -11,8 +11,8 @@
 <p align="center">
   <a href="https://github.com/Anilexis/Darksidebar-11/releases/latest"><img src="https://img.shields.io/github/v/release/Anilexis/Darksidebar-11?style=flat-square&color=00B4FF" alt="GitHub release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="https://www.rainmeter.net/"><img src="https://img.shields.io/badge/Rainmeter-4.5.18%2B-informational?style=flat-square" alt="Rainmeter 4.5.18+"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-blue?style=flat-square" alt="Windows 10/11 x64">
+  <a href="https://www.rainmeter.net/"><img src="https://img.shields.io/badge/Rainmeter-5.0%2B-informational?style=flat-square" alt="Rainmeter 5.0+"></a>
+  <img src="https://img.shields.io/badge/Windows-10%201903%2B%20%7C%2011%20x64-blue?style=flat-square" alt="Windows 10/11 x64">
 </p>
 
 ---
@@ -26,14 +26,14 @@
 <a name="english"></a>
 ## 🚀 Features
 
-- **🎨 Modern Windows 11 Glass Aesthetic:** Designed with a 240px clean dark layout (`#121212` with 86% opacity), subtle 1px border, and crisp typography.
+- **🎨 Modern Windows 11 Glass Aesthetic:** Designed with a 240px clean dark layout (`#121212` with 86% opacity), subtle 1px border, crisp vector `Meter=SVG` icons, and native Rainmeter 5.0 High-DPI / `!SetZoomFactor` scaling.
 - **🕒 Precision Analog Clock:** High-precision analog clock with customizable hand thickness and clean digital date.
 - **📅 Interactive Calendar:** Full monthly grid, Monday/Sunday first-day toggle, today indicator, previous/next month navigation, national holiday highlights, and quick launcher.
-- **⛅ Open-Meteo Weather:** Real-time weather and 3-day forecast via Open-Meteo API (no API key required), automatic IP-based location detection on first run, city search, and metric/imperial unit toggle.
+- **⛅ Open-Meteo Weather:** Real-time weather and 3-day forecast via native `WebParser JsonPointer` (no API key required), automatic 2-line word wrapping for multi-word weather descriptions, automatic IP-based location detection on first run, city search, and metric/imperial unit toggle.
 - **💾 Dynamic Drive Monitor:** Automatically detects all connected fixed drives (C:, D:, etc.), displays free space and usage percentage bars. Single click opens the drive root in File Explorer.
-- **⚡ Zero-Overhead Hardware Telemetry:** Custom NativeAOT in-process plugin (`NvBridge.dll`) written in C# .NET 8. Directly queries CPU Package temperature, GPU load/temperature/VRAM via NVML, and active game FPS with **0.00% CPU usage** without requiring LibreHardwareMonitor or RTSS.
-- **🖥️ Smart Display Binding:** Binds cleanly to any selected display (including multi-monitor setups) by hardware PnP ID, adhering to work area boundaries and taskbars.
-- **⚙️ Built-in GUI Settings:** Interactive configuration panel (accessible via the gear button or right-click) to configure monitors, weather location, units, fonts, languages, and app shortcuts.
+- **⚡ Zero-Overhead Hardware Telemetry:** Built-in `Measure=Registry` CPU detection + custom NativeAOT in-process plugin (`NvBridge.dll`, .NET 8 x64) for CPU Package temperature, NVIDIA GPU load/temp/VRAM/FPS, with automatic built-in `Measure=UsageMonitor` fallback for AMD/Intel GPUs.
+- **🖥️ Smart Display Binding:** Zero-process Lua positioning (`Align.lua`) via `OnDisplayMetricsChangeAction` and `[$Display...]` logical coordinates, binding cleanly to any selected display by name or device ID.
+- **⚙️ Built-in GUI Settings:** Interactive configuration panel (accessible via the bottom-right gear icon or right-click) with native `Meter=TextEdit` city search, UTF-8 localization (English/Russian), and `Invisible` power-saving update mode (`Update=1000 | Invisible 10000`).
 
 ---
 
@@ -41,12 +41,12 @@
 
 ### Option 1: 1-Click Install (.rmskin) — Recommended
 
-1. Download the latest **`Darksidebar-11-v1.0.0.rmskin`** from [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
+1. Download the latest **`Darksidebar-11-v2.0.0.rmskin`** from [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
 2. Double-click the downloaded file.
 3. Rainmeter's Skin Installer will open automatically. Click **Install**.
 4. The sidebar will immediately appear on your primary screen!
 
-> **Prerequisite:** Make sure [Rainmeter](https://www.rainmeter.net/) (v4.5.18 or newer) is installed on your computer.
+> **Prerequisite:** Requires **[Rainmeter 5.0.0](https://www.rainmeter.net/)** or newer (64-bit Windows 10 1903+ or Windows 11). Rainmeter 4.5.x is not supported starting from v2.0.0.
 
 ---
 
@@ -69,7 +69,7 @@ scoop update darksidebar-11
 
 ## ⚙️ Configuration
 
-Click the **Gear icon** in the top-right corner of the sidebar or right-click the skin to open the **Settings** window:
+Click the **Gear icon** in the bottom-right corner of the sidebar or right-click the skin to open the **Settings** window:
 
 - **Target Monitor:** Choose which display to place the sidebar on (Primary, Secondary, or custom).
 - **Placement:** Dock to the Right or Left screen edge with custom margins.
@@ -92,7 +92,7 @@ To compile the NativeAOT hardware telemetry plugin and build the `.rmskin` packa
    ```
 2. Build the package using PowerShell:
    ```powershell
-   .\build-package.ps1 -Version "1.0.0" -RebuildPlugin
+   .\build-package.ps1 -Version "2.0.0" -RebuildPlugin
    ```
    The resulting `.rmskin` file will be generated in the `dist/` directory.
 

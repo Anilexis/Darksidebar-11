@@ -1,4 +1,4 @@
-# set-app-launcher.ps1
+﻿# set-app-launcher.ps1
 # Переключение режима запуска приложений (None, System, Custom) без терминала
 param(
     [string]$Target = "Calendar", # "Calendar" or "Weather"
@@ -11,8 +11,11 @@ $settingsPath = Join-Path $resourcesDir "Settings.inc"
 
 if (-not (Test-Path $settingsPath)) { exit }
 
+$utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-$content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+$bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
 
 if ($Target -eq "Calendar") {
     if ($content -match '(?m)^CalendarAppType=.*$') {
@@ -80,7 +83,7 @@ if ($Target -eq "Calendar") {
     }
 }
 
-[System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+[System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
 # Mirror to persistent external storage
 $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"

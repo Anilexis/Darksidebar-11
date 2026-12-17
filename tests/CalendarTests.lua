@@ -16,6 +16,18 @@ SKIN = {
         if val ~= nil then return val end
         return default
     end,
+    SetOption = function(self, meter, opts)
+        for k, v in pairs(opts) do
+            table.insert(bangs, { bang = "!SetOption", args = { meter, k, tostring(v) } })
+        end
+    end,
+    ReadTextFile = function(self, path)
+        local f = io.open(path, "r")
+        if not f then return nil end
+        local c = f:read("*all")
+        f:close()
+        return c
+    end,
     Bang = function(self, bangName, ...)
         table.insert(bangs, { bang = bangName, args = { ... } })
     end

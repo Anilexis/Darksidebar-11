@@ -1,4 +1,4 @@
-# detect-weather-ip.ps1
+﻿# detect-weather-ip.ps1
 # Автоопределение города, координат и страны по текущему IP
 param(
     [string]$SettingsFilePath = "",
@@ -42,8 +42,14 @@ if ($city -and $lat -ne 0.0) {
         $latStr = $lat.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
         $lonStr = $lon.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
 
-        $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-        $content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+        $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try {
+            $content = $utf8Strict.GetString($bytes)
+        } catch {
+            $content = [System.Text.Encoding]::GetEncoding(1251).GetString($bytes)
+        }
         $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$city"
         $content = $content -replace '(?m)^WeatherLat=.*$', "WeatherLat=$latStr"
         $content = $content -replace '(?m)^WeatherLon=.*$', "WeatherLon=$lonStr"
@@ -59,7 +65,7 @@ if ($city -and $lat -ne 0.0) {
             $content += "`nWeatherCountryName=$countryName"
         }
 
-        [System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+        [System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
         $persistentDir = if ($PersistentConfigDir) { $PersistentConfigDir } else { "$env:APPDATA\Rainmeter\Darksidebar11-Config" }
         if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }

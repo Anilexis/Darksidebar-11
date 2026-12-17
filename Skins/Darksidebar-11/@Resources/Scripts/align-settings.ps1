@@ -1,4 +1,4 @@
-# align-settings.ps1
+﻿# align-settings.ps1
 # Позиционирование окна настроек Darksidebar-11 строго поверх панели на целевом мониторе
 param(
     [int]$SettingsWidth = 380,
@@ -169,14 +169,17 @@ $settingsPath = Join-Path $resourcesDir "Settings.inc"
 $rightMargin = 0
 $topMargin = 0
 $placementEdge = "Right"
-$targetPnpId = "MONITOR\SAM0247"
-$targetFriendly = "SyncMaster"
-$fallbackDev = "\\.\DISPLAY2"
+$targetPnpId = ""
+$targetFriendly = "Primary"
+$fallbackDev = "\\.\DISPLAY1"
 
 if (Test-Path $settingsPath) {
     try {
-        $lines = Get-Content $settingsPath -Encoding UTF8 -ErrorAction SilentlyContinue
-        foreach ($line in $lines) {
+        $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+        $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $raw = $utf8Strict.GetString($bytes) } catch { $raw = $cp1251.GetString($bytes) }
+        foreach ($line in ($raw -split "`r?`n")) {
             if ($line -match '^\s*([^=;]+?)\s*=\s*(.*?)\s*$') {
                 $k = $Matches[1].Trim()
                 $v = $Matches[2].Trim()

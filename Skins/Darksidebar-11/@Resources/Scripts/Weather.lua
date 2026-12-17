@@ -1,6 +1,5 @@
--- Weather.lua for Darksidebar-11 (Version 3.5 Standalone)
--- Native Rainmeter Lua parser for Open-Meteo API JSON
--- Zero external processes: runs 100% inside Rainmeter.exe
+п»ї-- Weather.lua for Darksidebar-11 (v2.0.0 - Rainmeter 5.0 Native)
+-- Uses native WebParser JsonPointer measures, SKIN:SetVariable batching, and SKIN:WriteTextFile (UTF-8)
 
 local cachePath = ""
 
@@ -32,31 +31,57 @@ local function GetWmoDescription(code, lang)
         elseif code == 99 then return "heavy storm"
         else return "cloudy" end
     else
-        if code == 0 then return "ясно"
-        elseif code == 1 then return "преим. ясно"
-        elseif code == 2 then return "перем. облачность"
-        elseif code == 3 then return "пасмурно"
-        elseif code == 45 or code == 48 then return "туман"
-        elseif code == 51 then return "легкая морось"
-        elseif code == 53 then return "умеренная морось"
-        elseif code == 55 then return "плотная морось"
-        elseif code == 61 then return "небольшой дождь"
-        elseif code == 63 then return "дождь"
-        elseif code == 65 then return "сильный дождь"
-        elseif code == 71 then return "небольшой снег"
-        elseif code == 73 then return "снегопад"
-        elseif code == 75 then return "сильный снегопад"
-        elseif code == 77 then return "снежные зерна"
-        elseif code == 80 then return "кратковр. дождь"
-        elseif code == 81 then return "ливень"
-        elseif code == 82 then return "сильный ливень"
-        elseif code == 85 then return "кратковр. снег"
-        elseif code == 86 then return "метель"
-        elseif code == 95 then return "гроза"
-        elseif code == 96 then return "гроза с градом"
-        elseif code == 99 then return "сильная гроза"
-        else return "облачно" end
+        if code == 0 then return "СЏСЃРЅРѕ"
+        elseif code == 1 then return "РїСЂРµРёРј. СЏСЃРЅРѕ"
+        elseif code == 2 then return "РїРµСЂРµРј. РѕР±Р»Р°С‡РЅРѕСЃС‚СЊ"
+        elseif code == 3 then return "РїР°СЃРјСѓСЂРЅРѕ"
+        elseif code == 45 or code == 48 then return "С‚СѓРјР°РЅ"
+        elseif code == 51 then return "Р»РµРіРєР°СЏ РјРѕСЂРѕСЃСЊ"
+        elseif code == 53 then return "СѓРјРµСЂРµРЅРЅР°СЏ РјРѕСЂРѕСЃСЊ"
+        elseif code == 55 then return "РїР»РѕС‚РЅР°СЏ РјРѕСЂРѕСЃСЊ"
+        elseif code == 61 then return "РЅРµР±РѕР»СЊС€РѕР№ РґРѕР¶РґСЊ"
+        elseif code == 63 then return "РґРѕР¶РґСЊ"
+        elseif code == 65 then return "СЃРёР»СЊРЅС‹Р№ РґРѕР¶РґСЊ"
+        elseif code == 71 then return "РЅРµР±РѕР»СЊС€РѕР№ СЃРЅРµРі"
+        elseif code == 73 then return "СЃРЅРµРіРѕРїР°Рґ"
+        elseif code == 75 then return "СЃРёР»СЊРЅС‹Р№ СЃРЅРµРіРѕРїР°Рґ"
+        elseif code == 77 then return "СЃРЅРµР¶РЅС‹Рµ Р·РµСЂРЅР°"
+        elseif code == 80 then return "РєСЂР°С‚РєРѕРІСЂ. РґРѕР¶РґСЊ"
+        elseif code == 81 then return "Р»РёРІРµРЅСЊ"
+        elseif code == 82 then return "СЃРёР»СЊРЅС‹Р№ Р»РёРІРµРЅСЊ"
+        elseif code == 85 then return "РєСЂР°С‚РєРѕРІСЂ. СЃРЅРµРі"
+        elseif code == 86 then return "РјРµС‚РµР»СЊ"
+        elseif code == 95 then return "РіСЂРѕР·Р°"
+        elseif code == 96 then return "РіСЂРѕР·Р° СЃ РіСЂР°РґРѕРј"
+        elseif code == 99 then return "СЃРёР»СЊРЅР°СЏ РіСЂРѕР·Р°"
+        else return "РѕР±Р»Р°С‡РЅРѕ" end
     end
+end
+
+local function WrapDescription(desc)
+    if not desc or desc == "" then return "" end
+    local words = {}
+    for w in desc:gmatch("%S+") do
+        table.insert(words, w)
+    end
+    if #words <= 1 then
+        return desc
+    elseif #words == 2 then
+        return words[1] .. "\n" .. words[2]
+    end
+    -- Split 3+ words into 2 balanced lines
+    local bestIdx = 1
+    local bestDiff = math.huge
+    for i = 1, #words - 1 do
+        local l1 = table.concat(words, " ", 1, i)
+        local l2 = table.concat(words, " ", i + 1, #words)
+        local diff = math.abs(#l1 - #l2)
+        if diff < bestDiff then
+            bestDiff = diff
+            bestIdx = i
+        end
+    end
+    return table.concat(words, " ", 1, bestIdx) .. "\n" .. table.concat(words, " ", bestIdx + 1, #words)
 end
 
 local function GetWeatherIcon(code)
@@ -72,7 +97,7 @@ local function GetWeatherIcon(code)
 end
 
 local function GetWindDirection(deg, lang)
-    local dirsRu = { "север", "северо-восток", "восток", "юго-восток", "юг", "юго-запад", "запад", "северо-запад" }
+    local dirsRu = { "СЃРµРІРµСЂ", "СЃРµРІРµСЂРѕ-РІРѕСЃС‚РѕРє", "РІРѕСЃС‚РѕРє", "СЋРіРѕ-РІРѕСЃС‚РѕРє", "СЋРі", "СЋРіРѕ-Р·Р°РїР°Рґ", "Р·Р°РїР°Рґ", "СЃРµРІРµСЂРѕ-Р·Р°РїР°Рґ" }
     local dirsEn = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
     local dirs = (lang == "English") and dirsEn or dirsRu
     local val = tonumber(deg) or 0
@@ -80,183 +105,66 @@ local function GetWindDirection(deg, lang)
     return dirs[idx + 1]
 end
 
-local function parse_json(str)
-    if not str or type(str) ~= "string" or #str == 0 then return nil end
-    local pos = 1
-    local len = #str
+local function readMeasureNumber(name)
+    local m = SKIN:GetMeasure(name)
+    if not m then return nil end
+    local s = m:GetStringValue()
+    if not s or s == "" then return nil end
+    return tonumber(s)
+end
 
-    local function skip_whitespace()
-        while pos <= len do
-            local b = str:byte(pos)
-            if b == 32 or b == 9 or b == 10 or b == 13 then
-                pos = pos + 1
-            else
-                break
-            end
+local function applyVariables(vars)
+    if SKIN.SetVariable then
+        SKIN:SetVariable(vars)
+    else
+        for k, v in pairs(vars) do
+            SKIN:Bang("!SetVariable", k, tostring(v))
         end
     end
+end
 
-    local parse_value
-
-    local function parse_string()
-        pos = pos + 1
-        local start = pos
-        while pos <= len do
-            local b = str:byte(pos)
-            if b == 34 then
-                local s = str:sub(start, pos - 1)
-                pos = pos + 1
-                return s
-            elseif b == 92 then
-                pos = pos + 2
-            else
-                pos = pos + 1
-            end
-        end
-        return str:sub(start, len)
-    end
-
-    local function parse_number()
-        local start = pos
-        if pos <= len and str:byte(pos) == 45 then
-            pos = pos + 1
-        end
-        while pos <= len do
-            local b = str:byte(pos)
-            if (b >= 48 and b <= 57) or b == 46 or b == 101 or b == 69 or b == 43 or b == 45 then
-                pos = pos + 1
-            else
-                break
-            end
-        end
-        return tonumber(str:sub(start, pos - 1))
-    end
-
-    local function parse_array()
-        pos = pos + 1
-        local arr = {}
-        skip_whitespace()
-        if pos <= len and str:byte(pos) == 93 then
-            pos = pos + 1
-            return arr
-        end
-        while pos <= len do
-            table.insert(arr, parse_value())
-            skip_whitespace()
-            if pos > len then break end
-            local b = str:byte(pos)
-            if b == 93 then
-                pos = pos + 1
-                return arr
-            elseif b == 44 then
-                pos = pos + 1
-                skip_whitespace()
-                if pos <= len and str:byte(pos) == 93 then
-                    pos = pos + 1
-                    return arr
-                end
-            else
-                break
-            end
-        end
-        return arr
-    end
-
-    local function parse_object()
-        pos = pos + 1
-        local obj = {}
-        skip_whitespace()
-        if pos <= len and str:byte(pos) == 125 then
-            pos = pos + 1
-            return obj
-        end
-        while pos <= len do
-            skip_whitespace()
-            if pos > len then break end
-            if str:byte(pos) == 125 then
-                pos = pos + 1
-                return obj
-            end
-            if str:byte(pos) ~= 34 then
-                break
-            end
-            local key = parse_string()
-            skip_whitespace()
-            if pos <= len and str:byte(pos) == 58 then
-                pos = pos + 1
-            end
-            skip_whitespace()
-            obj[key] = parse_value()
-            skip_whitespace()
-            if pos > len then break end
-            local b = str:byte(pos)
-            if b == 125 then
-                pos = pos + 1
-                return obj
-            elseif b == 44 then
-                pos = pos + 1
-                skip_whitespace()
-                if pos <= len and str:byte(pos) == 125 then
-                    pos = pos + 1
-                    return obj
-                end
-            else
-                break
-            end
-        end
-        return obj
-    end
-
-    parse_value = function()
-        skip_whitespace()
-        if pos > len then return nil end
-        local b = str:byte(pos)
-        if b == 123 then
-            return parse_object()
-        elseif b == 91 then
-            return parse_array()
-        elseif b == 34 then
-            return parse_string()
-        elseif (b >= 48 and b <= 57) or b == 45 then
-            return parse_number()
-        elseif b == 116 and str:sub(pos, pos + 3) == 'true' then
-            pos = pos + 4
-            return true
-        elseif b == 102 and str:sub(pos, pos + 4) == 'false' then
-            pos = pos + 5
-            return false
-        elseif b == 110 and str:sub(pos, pos + 3) == 'null' then
-            pos = pos + 4
-            return nil
-        else
-            pos = pos + 1
-            return nil
+local function writeCacheFile(path, content)
+    if SKIN.WriteTextFile then
+        SKIN:WriteTextFile(path, content, "UTF-8")
+    else
+        local f = io.open(path, "w")
+        if f then
+            f:write(content)
+            f:close()
         end
     end
-
-    return parse_value()
 end
 
 function Initialize()
-    cachePath = SKIN:GetVariable('@') .. "Cache\\weather-data.inc"
+    cachePath = SKIN:GetVariable("@") .. "Cache\\weather-data.inc"
 end
 
 function Parse()
-    local rawMeasure = SKIN:GetMeasure('MeasureWeatherRaw')
-    if not rawMeasure then return end
-    local raw = rawMeasure:GetStringValue()
-    if not raw or raw == "" then return end
+    local rawCurTemp = readMeasureNumber("MeasureWeatherTemp")
+    local rawAppTemp = readMeasureNumber("MeasureWeatherApparent")
+    local rawHumidity = readMeasureNumber("MeasureWeatherHumidity")
+    local rawCode = readMeasureNumber("MeasureWeatherCode")
+    local rawWindSpeed = readMeasureNumber("MeasureWeatherWindSpeed")
+    local rawWindDir = readMeasureNumber("MeasureWeatherWindDir")
 
-    local data = parse_json(raw)
-    if not data or not data.current or not data.daily then return end
+    local rawD1Code = readMeasureNumber("MeasureWeatherD1Code")
+    local rawD1Min = readMeasureNumber("MeasureWeatherD1Min")
+    local rawD1Max = readMeasureNumber("MeasureWeatherD1Max")
+    local rawD2Code = readMeasureNumber("MeasureWeatherD2Code")
+    local rawD2Min = readMeasureNumber("MeasureWeatherD2Min")
+    local rawD2Max = readMeasureNumber("MeasureWeatherD2Max")
+    local rawD3Code = readMeasureNumber("MeasureWeatherD3Code")
+    local rawD3Min = readMeasureNumber("MeasureWeatherD3Min")
+    local rawD3Max = readMeasureNumber("MeasureWeatherD3Max")
 
-    local cur = data.current
-    local daily = data.daily
+    if not rawCurTemp or not rawCode or not rawD1Min or not rawD1Max then
+        return
+    end
 
     local lang = SKIN:GetVariable("Language", "Russian")
     local tempUnit = SKIN:GetVariable("WeatherTempUnit", "C")
 
-    local function ToTemp(val)
+    local function toTemp(val)
         local n = tonumber(val) or 0
         if tempUnit == "F" then
             return math.floor(n * 9 / 5 + 32 + 0.5)
@@ -264,99 +172,110 @@ function Parse()
         return math.floor(n + 0.5)
     end
 
-    local curTemp = ToTemp(cur.temperature_2m)
-    local appTemp = ToTemp(cur.apparent_temperature)
-    local humidity = math.floor(tonumber(cur.relative_humidity_2m) + 0.5)
+    local curTemp = toTemp(rawCurTemp)
+    local appTemp = toTemp(rawAppTemp or rawCurTemp)
+    local humidity = math.floor((tonumber(rawHumidity) or 0) + 0.5)
+
     local windSpeed
     local windUnit
     if tempUnit == "F" then
-        windSpeed = string.format("%.1f", (tonumber(cur.wind_speed_10m) or 0) * 2.237)
+        windSpeed = string.format("%.1f", (tonumber(rawWindSpeed) or 0) * 2.237)
         windUnit = "mph"
     else
-        windSpeed = string.format("%.1f", tonumber(cur.wind_speed_10m) or 0)
-        windUnit = (lang == "English") and "m/s" or "м/с"
+        windSpeed = string.format("%.1f", tonumber(rawWindSpeed) or 0)
+        windUnit = (lang == "English") and "m/s" or "Рј/СЃ"
     end
-    local windDir = GetWindDirection(cur.wind_direction_10m, lang)
-    local desc = GetWmoDescription(cur.weather_code, lang)
-    local icon = GetWeatherIcon(cur.weather_code)
+
+    local windDir = GetWindDirection(rawWindDir, lang)
+    local desc = GetWmoDescription(rawCode, lang)
+    local descDisplay = WrapDescription(desc)
+    local icon = GetWeatherIcon(rawCode)
     local timeStr = os.date("%H:%M")
 
-    local d1Min = ToTemp(daily.temperature_2m_min[1])
-    local d1Max = ToTemp(daily.temperature_2m_max[1])
-    local d1Desc = GetWmoDescription(daily.weather_code[1], lang)
+    local d1Min = toTemp(rawD1Min)
+    local d1Max = toTemp(rawD1Max)
+    local d1Desc = GetWmoDescription(rawD1Code, lang)
 
-    local d2Min = ToTemp(daily.temperature_2m_min[2])
-    local d2Max = ToTemp(daily.temperature_2m_max[2])
-    local d2Desc = GetWmoDescription(daily.weather_code[2], lang)
+    local d2Min = toTemp(rawD2Min)
+    local d2Max = toTemp(rawD2Max)
+    local d2Desc = GetWmoDescription(rawD2Code, lang)
 
-    local d3Min = ToTemp(daily.temperature_2m_min[3])
-    local d3Max = ToTemp(daily.temperature_2m_max[3])
-    local d3Desc = GetWmoDescription(daily.weather_code[3], lang)
+    local d3Min = toTemp(rawD3Min)
+    local d3Max = toTemp(rawD3Max)
+    local d3Desc = GetWmoDescription(rawD3Code, lang)
 
-    local day1Name = (lang == "English") and "Today" or "Сегодня"
-    local day2Name = (lang == "English") and "Tomorrow" or "Завтра"
-    local day3Name = (lang == "English") and "Day after" or "Послезавтра"
+    local day1Name = (lang == "English") and "Today" or "РЎРµРіРѕРґРЅСЏ"
+    local day2Name = (lang == "English") and "Tomorrow" or "Р—Р°РІС‚СЂР°"
+    local day3Name = (lang == "English") and "Day after" or "РџРѕСЃР»РµР·Р°РІС‚СЂР°"
 
-    -- Update Rainmeter variables live in memory (do not touch WeatherCity)
-    SKIN:Bang("!SetVariable", "WeatherTemp", tostring(curTemp))
-    SKIN:Bang("!SetVariable", "WeatherApparent", tostring(appTemp))
-    SKIN:Bang("!SetVariable", "WeatherHumidity", tostring(humidity))
-    SKIN:Bang("!SetVariable", "WeatherWindSpeed", windSpeed)
-    SKIN:Bang("!SetVariable", "WeatherWindUnit", windUnit)
-    SKIN:Bang("!SetVariable", "WeatherWindDir", windDir)
-    SKIN:Bang("!SetVariable", "WeatherDesc", desc)
-    SKIN:Bang("!SetVariable", "WeatherIcon", icon)
-    SKIN:Bang("!SetVariable", "WeatherLastUpdated", timeStr)
-
-    SKIN:Bang("!SetVariable", "WeatherDay1Name", day1Name)
-    SKIN:Bang("!SetVariable", "WeatherDay1Min", tostring(d1Min))
-    SKIN:Bang("!SetVariable", "WeatherDay1Max", tostring(d1Max))
-    SKIN:Bang("!SetVariable", "WeatherDay1Desc", d1Desc)
-
-    SKIN:Bang("!SetVariable", "WeatherDay2Name", day2Name)
-    SKIN:Bang("!SetVariable", "WeatherDay2Min", tostring(d2Min))
-    SKIN:Bang("!SetVariable", "WeatherDay2Max", tostring(d2Max))
-    SKIN:Bang("!SetVariable", "WeatherDay2Desc", d2Desc)
-
-    SKIN:Bang("!SetVariable", "WeatherDay3Name", day3Name)
-    SKIN:Bang("!SetVariable", "WeatherDay3Min", tostring(d3Min))
-    SKIN:Bang("!SetVariable", "WeatherDay3Max", tostring(d3Max))
-    SKIN:Bang("!SetVariable", "WeatherDay3Desc", d3Desc)
+    applyVariables({
+        WeatherTemp = tostring(curTemp),
+        WeatherApparent = tostring(appTemp),
+        WeatherHumidity = tostring(humidity),
+        WeatherWindSpeed = windSpeed,
+        WeatherWindUnit = windUnit,
+        WeatherWindDir = windDir,
+        WeatherDesc = desc,
+        WeatherDescDisplay = descDisplay,
+        WeatherIcon = icon,
+        WeatherLastUpdated = timeStr,
+        WeatherDay1Name = day1Name,
+        WeatherDay1Min = tostring(d1Min),
+        WeatherDay1Max = tostring(d1Max),
+        WeatherDay1Desc = d1Desc,
+        WeatherDay2Name = day2Name,
+        WeatherDay2Min = tostring(d2Min),
+        WeatherDay2Max = tostring(d2Max),
+        WeatherDay2Desc = d2Desc,
+        WeatherDay3Name = day3Name,
+        WeatherDay3Min = tostring(d3Min),
+        WeatherDay3Max = tostring(d3Max),
+        WeatherDay3Desc = d3Desc
+    })
 
     SKIN:Bang("!UpdateMeterGroup", "WeatherGroup")
     SKIN:Bang("!Redraw")
 
-    -- Persist to cache file in CP1251 for instant rendering on next launch (WITHOUT WeatherCity)
+    -- Persist to UTF-8 cache file for instant rendering on next launch (WITHOUT WeatherCity)
     if cachePath and cachePath ~= "" then
-        local f = io.open(cachePath, "w")
-        if f then
-            f:write("[Variables]\n")
-            f:write("WeatherTemp=" .. curTemp .. "\n")
-            f:write("WeatherApparent=" .. appTemp .. "\n")
-            f:write("WeatherHumidity=" .. humidity .. "\n")
-            f:write("WeatherWindSpeed=" .. windSpeed .. "\n")
-            f:write("WeatherWindUnit=" .. windUnit .. "\n")
-            f:write("WeatherWindDir=" .. windDir .. "\n")
-            f:write("WeatherDesc=" .. desc .. "\n")
-            f:write("WeatherIcon=" .. icon .. "\n")
-            f:write("WeatherLastUpdated=" .. timeStr .. "\n")
-            f:write("WeatherStatus=Ok\n\n")
-            f:write("WeatherDay1Name=" .. day1Name .. "\n")
-            f:write("WeatherDay1Min=" .. d1Min .. "\n")
-            f:write("WeatherDay1Max=" .. d1Max .. "\n")
-            f:write("WeatherDay1Desc=" .. d1Desc .. "\n\n")
-            f:write("WeatherDay2Name=" .. day2Name .. "\n")
-            f:write("WeatherDay2Min=" .. d2Min .. "\n")
-            f:write("WeatherDay2Max=" .. d2Max .. "\n")
-            f:write("WeatherDay2Desc=" .. d2Desc .. "\n\n")
-            f:write("WeatherDay3Name=" .. day3Name .. "\n")
-            f:write("WeatherDay3Min=" .. d3Min .. "\n")
-            f:write("WeatherDay3Max=" .. d3Max .. "\n")
-            f:write("WeatherDay3Desc=" .. d3Desc .. "\n")
-            f:close()
-        end
+        local descIni = descDisplay:gsub("\n", "#CRLF#")
+        local lines = {
+            "[Variables]",
+            "WeatherTemp=" .. curTemp,
+            "WeatherApparent=" .. appTemp,
+            "WeatherHumidity=" .. humidity,
+            "WeatherWindSpeed=" .. windSpeed,
+            "WeatherWindUnit=" .. windUnit,
+            "WeatherWindDir=" .. windDir,
+            "WeatherDesc=" .. desc,
+            "WeatherDescDisplay=" .. descIni,
+            "WeatherIcon=" .. icon,
+            "WeatherLastUpdated=" .. timeStr,
+            "WeatherStatus=Ok",
+            "",
+            "WeatherDay1Name=" .. day1Name,
+            "WeatherDay1Min=" .. d1Min,
+            "WeatherDay1Max=" .. d1Max,
+            "WeatherDay1Desc=" .. d1Desc,
+            "",
+            "WeatherDay2Name=" .. day2Name,
+            "WeatherDay2Min=" .. d2Min,
+            "WeatherDay2Max=" .. d2Max,
+            "WeatherDay2Desc=" .. d2Desc,
+            "",
+            "WeatherDay3Name=" .. day3Name,
+            "WeatherDay3Min=" .. d3Min,
+            "WeatherDay3Max=" .. d3Max,
+            "WeatherDay3Desc=" .. d3Desc,
+            ""
+        }
+        writeCacheFile(cachePath, table.concat(lines, "\n"))
     end
 end
 
 Weather = Weather or {}
-Weather.parse_json = parse_json
+Weather.WrapDescription = WrapDescription
+Weather.GetWmoDescription = GetWmoDescription
+Weather.GetWeatherIcon = GetWeatherIcon
+Weather.GetWindDirection = GetWindDirection
+Weather.Parse = Parse

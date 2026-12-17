@@ -1,61 +1,61 @@
 [Variables]
-; Языковые строковые токены: Русский (RU)
-LangStorage=НАКОПИТЕЛИ
-LangHardware=МОНИТОРИНГ
-LangFree=св.
-LangOpenDisk=Открыть корень диска
-LangHumidity=Влажность
-LangWind=Ветер
-LangSpeedUnit=м/с
-LangUpdated=Обн:
+; РЇР·С‹РєРѕРІС‹Рµ СЃС‚СЂРѕРєРѕРІС‹Рµ С‚РѕРєРµРЅС‹: Р СѓСЃСЃРєРёР№ (RU)
+LangStorage=РќРђРљРћРџРРўР•Р›Р
+LangHardware=РњРћРќРРўРћР РРќР“
+LangFree=СЃРІ.
+LangOpenDisk=РћС‚РєСЂС‹С‚СЊ РєРѕСЂРµРЅСЊ РґРёСЃРєР°
+LangHumidity=Р’Р»Р°Р¶РЅРѕСЃС‚СЊ
+LangWind=Р’РµС‚РµСЂ
+LangSpeedUnit=Рј/СЃ
+LangUpdated=РћР±РЅ:
 
-; Дни недели (Календарь)
-LangDayMon=Пн
-LangDayTue=Вт
-LangDayWed=Ср
-LangDayThu=Чт
-LangDayFri=Пт
-LangDaySat=Сб
-LangDaySun=Вс
+; Р”РЅРё РЅРµРґРµР»Рё (РљР°Р»РµРЅРґР°СЂСЊ)
+LangDayMon=РџРЅ
+LangDayTue=Р’С‚
+LangDayWed=РЎСЂ
+LangDayThu=Р§С‚
+LangDayFri=РџС‚
+LangDaySat=РЎР±
+LangDaySun=Р’СЃ
 
-; Окно настроек
-LangSettingsTitle=НАСТРОЙКИ
-LangMonitor=МОНИТОР ДЛЯ ПАНЕЛИ
-LangPlacement=Положение:
-LangPlaceRight=Справа
-LangPlaceLeft=Слева
-LangHideOnMissing=Скрывать при отключении монитора
-LangWeatherTitle=ПОГОДА И МЕСТОПОЛОЖЕНИЕ
-LangCity=Город:
-LangDetectIp=Определить город по IP
-LangDisksTitle=НАКОПИТЕЛИ (ДИСКИ)
-LangDisksDetected=Обнаружено дисков:
-LangRefreshDisks=Обновить диски
-LangLanguage=ЯЗЫК ИНТЕРФЕЙСА
-LangApply=ПРИМЕНИТЬ И СОХРАНИТЬ
-LangSettingsBtn=Настройки
+; РћРєРЅРѕ РЅР°СЃС‚СЂРѕРµРє
+LangSettingsTitle=РќРђРЎРўР РћР™РљР
+LangMonitor=РњРћРќРРўРћР  Р”Р›РЇ РџРђРќР•Р›Р
+LangPlacement=РџРѕР»РѕР¶РµРЅРёРµ:
+LangPlaceRight=РЎРїСЂР°РІР°
+LangPlaceLeft=РЎР»РµРІР°
+LangHideOnMissing=РЎРєСЂС‹РІР°С‚СЊ РїСЂРё РѕС‚РєР»СЋС‡РµРЅРёРё РјРѕРЅРёС‚РѕСЂР°
+LangWeatherTitle=РџРћР“РћР”Рђ Р РњР•РЎРўРћРџРћР›РћР–Р•РќРР•
+LangCity=Р“РѕСЂРѕРґ:
+LangDetectIp=РћРїСЂРµРґРµР»РёС‚СЊ РіРѕСЂРѕРґ РїРѕ IP
+LangDisksTitle=РќРђРљРћРџРРўР•Р›Р (Р”РРЎРљР)
+LangDisksDetected=РћР±РЅР°СЂСѓР¶РµРЅРѕ РґРёСЃРєРѕРІ:
+LangRefreshDisks=РћР±РЅРѕРІРёС‚СЊ РґРёСЃРєРё
+LangLanguage=РЇР—Р«Рљ РРќРўР•Р Р¤Р•Р™РЎРђ
+LangApply=РџР РРњР•РќРРўР¬ Р РЎРћРҐР РђРќРРўР¬
+LangSettingsBtn=РќР°СЃС‚СЂРѕР№РєРё
 
-LangSearchPlaceholder=Введите город и Enter...
-LangSearchBtn=Поиск
+LangSearchPlaceholder=Р’РІРµРґРёС‚Рµ РіРѕСЂРѕРґ Рё Enter...
+LangSearchBtn=РџРѕРёСЃРє
 
-LangApparent=Ощущается
-LangAppsTitle=ПРИЛОЖЕНИЯ ПО КЛИКУ
-LangAppCalendar=Календарь:
-LangAppWeather=Погода:
-LangAppSystem=Системное
-LangAppWeb=Браузер
-LangOpenCalendar=Открыть календарь
-LangOpenWeather=Открыть прогноз погоды
+LangApparent=РћС‰СѓС‰Р°РµС‚СЃСЏ
+LangAppsTitle=РџР РР›РћР–Р•РќРРЇ РџРћ РљР›РРљРЈ
+LangAppCalendar=РљР°Р»РµРЅРґР°СЂСЊ:
+LangAppWeather=РџРѕРіРѕРґР°:
+LangAppSystem=РЎРёСЃС‚РµРјРЅРѕРµ
+LangAppWeb=Р‘СЂР°СѓР·РµСЂ
+LangOpenCalendar=РћС‚РєСЂС‹С‚СЊ РєР°Р»РµРЅРґР°СЂСЊ
+LangOpenWeather=РћС‚РєСЂС‹С‚СЊ РїСЂРѕРіРЅРѕР· РїРѕРіРѕРґС‹
 
-LangAppNone=Откл.
-LangAppCustom=Выбрать...
-LangUnitTitle=Температура:
-LangUnitCelsius=°C
-LangUnitFahrenheit=°F
-LangFirstDayTitle=Первый день недели:
-LangFirstDayMon=Пн
-LangFirstDaySun=Вс
-LangClockHandsTitle=Стрелки часов:
-LangClockThin=Тонкие
-LangClockNormal=Стандарт
-LangClockThick=Широкие
+LangAppNone=РћС‚РєР».
+LangAppCustom=Р’С‹Р±СЂР°С‚СЊ...
+LangUnitTitle=РўРµРјРїРµСЂР°С‚СѓСЂР°:
+LangUnitCelsius=В°C
+LangUnitFahrenheit=В°F
+LangFirstDayTitle=РџРµСЂРІС‹Р№ РґРµРЅСЊ РЅРµРґРµР»Рё:
+LangFirstDayMon=РџРЅ
+LangFirstDaySun=Р’СЃ
+LangClockHandsTitle=РЎС‚СЂРµР»РєРё С‡Р°СЃРѕРІ:
+LangClockThin=РўРѕРЅРєРёРµ
+LangClockNormal=РЎС‚Р°РЅРґР°СЂС‚
+LangClockThick=РЁРёСЂРѕРєРёРµ

@@ -1,4 +1,4 @@
-# detect-monitors.ps1
+﻿# detect-monitors.ps1
 # Обнаружение активных мониторов, их PnP ID, дружественных имен и циклическое переключение (prev / next)
 param(
     [string]$Direction = "",
@@ -139,11 +139,14 @@ $settingsPath = Join-Path $resourcesDir "Settings.inc"
 if ($Direction -and $monitors.Count -gt 0) {
     $curDev = "\\.\DISPLAY1"
     $curPnp = ""
+    $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
 
     if (Test-Path $settingsPath) {
-        $lines = [System.IO.File]::ReadAllLines($settingsPath, $cp1251)
-        foreach ($line in $lines) {
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $raw = $utf8Strict.GetString($bytes) } catch { $raw = $cp1251.GetString($bytes) }
+        foreach ($line in ($raw -split "`r?`n")) {
             if ($line -match '^\s*MonitorFallbackDev\s*=\s*(.*?)\s*$') { $curDev = $Matches[1].Trim() }
             if ($line -match '^\s*MonitorTargetId\s*=\s*(.*?)\s*$') { $curPnp = $Matches[1].Trim() }
         }
@@ -166,11 +169,12 @@ if ($Direction -and $monitors.Count -gt 0) {
     $chosen = $monitors[$nextIdx]
 
     if (Test-Path $settingsPath) {
-        $content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
         $content = $content -replace '(?m)^MonitorFallbackDev=.*$', "MonitorFallbackDev=$($chosen.DeviceName)"
         $content = $content -replace '(?m)^MonitorFriendlyName=.*$', "MonitorFriendlyName=$($chosen.FriendlyName)"
         $content = $content -replace '(?m)^MonitorTargetId=.*$', "MonitorTargetId=$($chosen.PnpId)"
-        [System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+        [System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
         $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
         if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }

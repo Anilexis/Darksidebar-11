@@ -1,7 +1,7 @@
--- Calendar.lua for Darksidebar-11 (Version 3.5 Standalone)
+ï»¿-- Calendar.lua for Darksidebar-11 (v2.0.0 - Rainmeter 5.0 Native)
 local monthsRuShort = {
-    "ßíâ", "Ôåâ", "Ìàð", "Àïð", "Ìàé", "Èþí",
-    "Èþë", "Àâã", "Ñåí", "Îêò", "Íîÿ", "Äåê"
+    "Ð¯Ð½Ð²", "Ð¤ÐµÐ²", "ÐœÐ°Ñ€", "ÐÐ¿Ñ€", "ÐœÐ°Ð¹", "Ð˜ÑŽÐ½",
+    "Ð˜ÑŽÐ»", "ÐÐ²Ð³", "Ð¡ÐµÐ½", "ÐžÐºÑ‚", "ÐÐ¾Ñ", "Ð”ÐµÐº"
 }
 
 local monthsEnShort = {
@@ -13,43 +13,58 @@ local headerMeters = {
     "MeterHeaderMon", "MeterHeaderTue", "MeterHeaderWed",
     "MeterHeaderThu", "MeterHeaderFri", "MeterHeaderSat", "MeterHeaderSun"
 }
-local labelsRuMon = {"Ïí", "Âò", "Ñð", "×ò", "Ïò", "Ñá", "Âñ"}
-local labelsRuSun = {"Âñ", "Ïí", "Âò", "Ñð", "×ò", "Ïò", "Ñá"}
+local labelsRuMon = {"ÐŸÐ½", "Ð’Ñ‚", "Ð¡Ñ€", "Ð§Ñ‚", "ÐŸÑ‚", "Ð¡Ð±", "Ð’Ñ"}
+local labelsRuSun = {"Ð’Ñ", "ÐŸÐ½", "Ð’Ñ‚", "Ð¡Ñ€", "Ð§Ñ‚", "ÐŸÑ‚", "Ð¡Ð±"}
 local labelsEnMon = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
 local labelsEnSun = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
 
 local defaultRuHolidays = {
-    ["01-01"] = "Íîâûé ãîä", ["01-02"] = "Íîâîãîäíèå êàíèêóëû", ["01-03"] = "Íîâîãîäíèå êàíèêóëû",
-    ["01-04"] = "Íîâîãîäíèå êàíèêóëû", ["01-05"] = "Íîâîãîäíèå êàíèêóëû", ["01-06"] = "Íîâîãîäíèå êàíèêóëû",
-    ["01-07"] = "Ðîæäåñòâî Õðèñòîâî", ["01-08"] = "Íîâîãîäíèå êàíèêóëû",
-    ["02-23"] = "Äåíü çàùèòíèêà Îòå÷åñòâà", ["03-08"] = "Ìåæäóíàðîäíûé æåíñêèé äåíü",
-    ["05-01"] = "Ïðàçäíèê Âåñíû è Òðóäà", ["05-09"] = "Äåíü Ïîáåäû",
-    ["06-12"] = "Äåíü Ðîññèè", ["11-04"] = "Äåíü íàðîäíîãî åäèíñòâà"
+    ["01-01"] = "ÐÐ¾Ð²Ñ‹Ð¹ Ð³Ð¾Ð´", ["01-02"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹", ["01-03"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹",
+    ["01-04"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹", ["01-05"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹", ["01-06"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹",
+    ["01-07"] = "Ð Ð¾Ð¶Ð´ÐµÑÑ‚Ð²Ð¾ Ð¥Ñ€Ð¸ÑÑ‚Ð¾Ð²Ð¾", ["01-08"] = "ÐÐ¾Ð²Ð¾Ð³Ð¾Ð´Ð½Ð¸Ðµ ÐºÐ°Ð½Ð¸ÐºÑƒÐ»Ñ‹",
+    ["02-23"] = "Ð”ÐµÐ½ÑŒ Ð·Ð°Ñ‰Ð¸Ñ‚Ð½Ð¸ÐºÐ° ÐžÑ‚ÐµÑ‡ÐµÑÑ‚Ð²Ð°", ["03-08"] = "ÐœÐµÐ¶Ð´ÑƒÐ½Ð°Ñ€Ð¾Ð´Ð½Ñ‹Ð¹ Ð¶ÐµÐ½ÑÐºÐ¸Ð¹ Ð´ÐµÐ½ÑŒ",
+    ["05-01"] = "ÐŸÑ€Ð°Ð·Ð´Ð½Ð¸Ðº Ð’ÐµÑÐ½Ñ‹ Ð¸ Ð¢Ñ€ÑƒÐ´Ð°", ["05-09"] = "Ð”ÐµÐ½ÑŒ ÐŸÐ¾Ð±ÐµÐ´Ñ‹",
+    ["06-12"] = "Ð”ÐµÐ½ÑŒ Ð Ð¾ÑÑÐ¸Ð¸", ["11-04"] = "Ð”ÐµÐ½ÑŒ Ð½Ð°Ñ€Ð¾Ð´Ð½Ð¾Ð³Ð¾ ÐµÐ´Ð¸Ð½ÑÑ‚Ð²Ð°"
 }
 
 local holidaysData = nil
 local lastLoadedYear = 0
 
+local function setMeterOptions(meterName, opts)
+    for k, v in pairs(opts) do
+        SKIN:Bang("!SetOption", meterName, k, tostring(v))
+    end
+end
+
+local function readText(path)
+    if SKIN.ReadTextFile then
+        return SKIN:ReadTextFile(path)
+    end
+    local f = io.open(path, "r")
+    if f then
+        local c = f:read("*all")
+        f:close()
+        return c
+    end
+    return nil
+end
+
 local function loadHolidays(year)
     local resPath = SKIN:GetVariable("@", "")
     local path = resPath .. "Cache/holidays.lua"
-    local f = io.open(path, "r")
-    if f then
-        local content = f:read("*all")
-        f:close()
-        if content and #content > 0 then
-            -- Strip UTF-8 BOM if present (\xEF\xBB\xBF)
-            if content:sub(1, 3) == "\239\187\191" then
-                content = content:sub(4)
-            end
-            local chunk = loadstring(content, path)
-            if chunk then
-                local ok, h = pcall(chunk)
-                if ok and type(h) == "table" and type(h.days) == "table" then
-                    holidaysData = h.days
-                    lastLoadedYear = h.year or year
-                    return
-                end
+    local content = readText(path)
+    if content and #content > 0 then
+        -- Strip UTF-8 BOM if present (\xEF\xBB\xBF)
+        if content:sub(1, 3) == "\239\187\191" then
+            content = content:sub(4)
+        end
+        local chunk = loadstring(content, path)
+        if chunk then
+            local ok, h = pcall(chunk)
+            if ok and type(h) == "table" and type(h.days) == "table" then
+                holidaysData = h.days
+                lastLoadedYear = h.year or year
+                return
             end
         end
     end
@@ -136,14 +151,13 @@ function NextMonth()
     RefreshGrid()
 end
 
+function SetViewDate(y, m)
+    viewYear = y
+    viewMonth = m
+end
 
 function GetViewDate()
     return viewYear, viewMonth
-end
-
-function SetViewDate(y, m)
-    viewYear = tonumber(y) or viewYear
-    viewMonth = tonumber(m) or viewMonth
 end
 
 function ResetToday()
@@ -162,9 +176,8 @@ function RefreshGrid()
 
     local months = (lang == "English") and monthsEnShort or monthsRuShort
     local titleText = string.format("%s %d", months[viewMonth], viewYear)
-    SKIN:Bang("!SetOption", "MeterMonthYear", "Text", titleText)
+    setMeterOptions("MeterMonthYear", { Text = titleText })
 
-    -- Update column headers dynamically (reusing module-level tables)
     local labels = (lang == "English")
         and (isMondayFirst and labelsEnMon or labelsEnSun)
         or (isMondayFirst and labelsRuMon or labelsRuSun)
@@ -177,8 +190,7 @@ function RefreshGrid()
             isWk = (i == 1 or i == 7)
         end
         local c = isWk and "#ColorToday#" or "#ColorTextMuted#"
-        SKIN:Bang("!SetOption", headerMeters[i], "Text", labels[i])
-        SKIN:Bang("!SetOption", headerMeters[i], "FontColor", c)
+        setMeterOptions(headerMeters[i], { Text = labels[i], FontColor = c })
     end
 
     local firstCol = getFirstDayCol(viewYear, viewMonth, isMondayFirst)
@@ -199,14 +211,13 @@ function RefreshGrid()
         local tip = calTip
         local col = ((cell - 1) % 7)
         local row = math.floor((cell - 1) / 7)
-        
+
         local isWeekend
         if isMondayFirst then
             isWeekend = (col == 5 or col == 6)
         else
             isWeekend = (col == 0 or col == 6)
         end
-
         local mx = colCenters[col + 1]
         local my = gridTop + row * rowHeight + 9
 
@@ -217,7 +228,7 @@ function RefreshGrid()
         elseif cell <= firstCol + totalDaysCurrent then
             local d = cell - firstCol
             dayText = tostring(d)
-            
+
             local dateKey = string.format("%04d-%02d-%02d", viewYear, viewMonth, d)
             local shortKey = string.format("%02d-%02d", viewMonth, d)
             local holidayName = nil
@@ -233,8 +244,7 @@ function RefreshGrid()
                 weight = "700"
                 todayVisible = true
 
-                SKIN:Bang("!SetOption", "MeterTodayHighlight", "X", tostring(mx))
-                SKIN:Bang("!SetOption", "MeterTodayHighlight", "Y", tostring(my))
+                setMeterOptions("MeterTodayHighlight", { X = tostring(mx), Y = tostring(my) })
                 SKIN:Bang("!ShowMeter", "MeterTodayHighlight")
                 if isHoliday then tip = holidayName end
             elseif isHoliday then
@@ -252,10 +262,12 @@ function RefreshGrid()
             tip = ""
         end
 
-        SKIN:Bang("!SetOption", meterName, "Text", dayText)
-        SKIN:Bang("!SetOption", meterName, "FontColor", color)
-        SKIN:Bang("!SetOption", meterName, "FontWeight", weight)
-        SKIN:Bang("!SetOption", meterName, "ToolTipText", tip)
+        setMeterOptions(meterName, {
+            Text = dayText,
+            FontColor = color,
+            FontWeight = weight,
+            ToolTipText = tip
+        })
     end
 
     if not todayVisible then

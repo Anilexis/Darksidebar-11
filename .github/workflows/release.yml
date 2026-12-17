@@ -62,16 +62,18 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Darksidebar-11 v${{ steps.get_version.outputs.VERSION }}"
+          name: "Darksidebar-11 v${{ steps.get_version.outputs.VERSION }} (Rainmeter 5.0+)"
           tag_name: ${{ github.ref_name }}
           files: |
             dist/Darksidebar-11-v${{ steps.get_version.outputs.VERSION }}.rmskin
             dist/checksums.txt
           body: |
-            ## Darksidebar-11 v${{ steps.get_version.outputs.VERSION }}
+            ## Darksidebar-11 v${{ steps.get_version.outputs.VERSION }} (Rainmeter 5.0+ Native Edition)
             
+            > **Requirement:** Requires **[Rainmeter 5.0.0](https://www.rainmeter.net/)** or newer (64-bit Windows 10 1903+ / Windows 11).
+
             ### Quick Install (1-Click)
-            1. Ensure **[Rainmeter](https://www.rainmeter.net/)** (v4.5.18 or higher) is installed.
+            1. Ensure **[Rainmeter 5.0.0+](https://www.rainmeter.net/)** is installed.
             2. Download `Darksidebar-11-v${{ steps.get_version.outputs.VERSION }}.rmskin` below.
             3. Double-click the downloaded file and click **Install** in Rainmeter Skin Installer.
 

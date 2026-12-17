@@ -1,4 +1,4 @@
-# search-weather-city.ps1
+﻿# search-weather-city.ps1
 # Поиск города через Open-Meteo Geocoding API и сохранение координат и страны в Settings.inc
 param(
     [string]$Query = ""
@@ -95,6 +95,8 @@ if ($Query -match '^\s*([+-]?\d+(?:\.\d+)?)[,\s]+([+-]?\d+(?:\.\d+)?)\s*$') {
     }
 }
 
+$utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
 
 if ($cityName -and $lat -ne 0.0) {
@@ -102,7 +104,8 @@ if ($cityName -and $lat -ne 0.0) {
     $lonStr = $lon.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
 
     if (Test-Path $settingsPath) {
-        $content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
         $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$cityName"
         $content = $content -replace '(?m)^WeatherLat=.*$', "WeatherLat=$latStr"
         $content = $content -replace '(?m)^WeatherLon=.*$', "WeatherLon=$lonStr"
@@ -118,7 +121,7 @@ if ($cityName -and $lat -ne 0.0) {
             $content += "`nWeatherCountryName=$countryName"
         }
 
-        [System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+        [System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
         $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
         if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }
@@ -130,7 +133,7 @@ if ($cityName -and $lat -ne 0.0) {
 WeatherSearchStatus=Найдено: $cityName ($latStr, $lonStr)
 WeatherSearchFound=1
 "@
-    [System.IO.File]::WriteAllText($statusFile, $statusContent, $cp1251)
+    [System.IO.File]::WriteAllText($statusFile, $statusContent, $utf8NoBom)
     Write-Host "Success: $cityName ($latStr, $lonStr), Country: $countryCode"
 
     # Автоматически обновляем праздники по найденной стране
@@ -144,7 +147,7 @@ WeatherSearchFound=1
 WeatherSearchStatus=Не найдено: $Query
 WeatherSearchFound=0
 "@
-    [System.IO.File]::WriteAllText($statusFile, $statusContent, $cp1251)
+    [System.IO.File]::WriteAllText($statusFile, $statusContent, $utf8NoBom)
     Write-Host "Not found: $Query"
 }
 

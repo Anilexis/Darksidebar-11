@@ -9,29 +9,49 @@ $defaultSettingsPath = Join-Path $resourcesDir "Settings.default.inc"
 $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
 $persistentSettings = Join-Path $persistentDir "Settings.inc"
 
+$utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$cp1251 = [System.Text.Encoding]::GetEncoding(1251)
+
+function Read-TextAuto([string]$Path) {
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    try { return $utf8Strict.GetString($bytes) } catch { return $cp1251.GetString($bytes) }
+}
+
+function Ensure-Utf8([string]$Path) {
+    if (-not (Test-Path $Path)) { return }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    try {
+        $null = $utf8Strict.GetString($bytes)
+    } catch {
+        $txt = $cp1251.GetString($bytes)
+        [System.IO.File]::WriteAllText($Path, $txt, $utf8NoBom)
+    }
+}
+
 # 0. Check persistent external backup first (preserves user settings across any uninstall/reinstall/update)
 if (Test-Path $persistentSettings) {
     try {
-        $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-        $persText = [System.IO.File]::ReadAllText($persistentSettings, $cp1251)
+        $persText = Read-TextAuto $persistentSettings
         if ($persText -match '(?m)^\s*FirstRunDone\s*=\s*1') {
-            # Restore user customized Settings.inc
-            Copy-Item $persistentSettings $settingsPath -Force
+            # Restore user customized Settings.inc and ensure UTF-8 for Rainmeter 5.0
+            [System.IO.File]::WriteAllText($settingsPath, $persText, $utf8NoBom)
+            [System.IO.File]::WriteAllText($persistentSettings, $persText, $utf8NoBom)
 
             # Restore user disk topology caches if present
             $persDisks = Join-Path $persistentDir "disks-generated.inc"
             if (Test-Path $persDisks) {
-                Copy-Item $persDisks (Join-Path $resourcesDir "Cache\disks-generated.inc") -Force
+                $dstDisks = Join-Path $resourcesDir "Cache\disks-generated.inc"
+                Copy-Item $persDisks $dstDisks -Force
+                Ensure-Utf8 $dstDisks
+                Copy-Item $dstDisks $persDisks -Force
             }
             $persVars = Join-Path $persistentDir "disks-vars.inc"
             if (Test-Path $persVars) {
-                Copy-Item $persVars (Join-Path $resourcesDir "Cache\disks-vars.inc") -Force
-            }
-
-            # Align sidebar to user restored monitor immediately
-            $alignSidebar = Join-Path $scriptsDir "align-sidebar.ps1"
-            if (Test-Path $alignSidebar) {
-                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $alignSidebar
+                $dstVars = Join-Path $resourcesDir "Cache\disks-vars.inc"
+                Copy-Item $persVars $dstVars -Force
+                Ensure-Utf8 $dstVars
+                Copy-Item $dstVars $persVars -Force
             }
             return
         }
@@ -47,12 +67,12 @@ if (-not (Test-Path $settingsPath)) {
     return
 }
 
-$cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-$content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+$content = Read-TextAuto $settingsPath
 
 # CRITICAL GUARD: If FirstRunDone is already 1, user has already configured the skin!
 # DO NOT reset user location, city, language, coordinates or disks!
 if ($content -match "(?m)^\s*FirstRunDone\s*=\s*1") {
+    Ensure-Utf8 $settingsPath
     if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }
     Copy-Item $settingsPath $persistentSettings -Force
 
@@ -80,7 +100,7 @@ $firstDay = if ($isRu) { "Monday" } else { "Sunday" }
 $content = $content -replace "(?m)^Language=.*$", "Language=$lang"
 $content = $content -replace "(?m)^CalendarFirstDay=.*$", "CalendarFirstDay=$firstDay"
 $content = $content -replace "(?m)^FirstRunDone=.*$", "FirstRunDone=1"
-[System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+[System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
 # 2. Update storage disks topology
 $updateDisks = Join-Path $scriptsDir "update-disks.ps1"

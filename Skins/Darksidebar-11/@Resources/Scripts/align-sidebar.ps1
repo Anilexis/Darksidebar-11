@@ -1,4 +1,4 @@
-# align-sidebar.ps1
+﻿# align-sidebar.ps1
 # Интеллектуальное позиционирование Darksidebar-11 по аппаратному PnP ID монитора
 # Запускается по событию (запуск, смену мониторов, изменение разрешения) и мгновенно завершается (~0.15с).
 
@@ -202,16 +202,18 @@ $panelWidth = 240
 $rightMargin = 0
 $topMargin = 0
 $placementEdge = "Right"
-$targetPnpId = "MONITOR\SAM0247"
-$targetFriendly = "SyncMaster"
-$fallbackDev = "\\.\DISPLAY2"
-$hideWhenMissing = $true
+$targetPnpId = ""
+$targetFriendly = "Primary"
+$fallbackDev = "\\.\DISPLAY1"
+$hideWhenMissing = $false
 
 if (Test-Path $settingsPath) {
     try {
+        $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
         $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-        $lines = [System.IO.File]::ReadAllLines($settingsPath, $cp1251)
-        foreach ($line in $lines) {
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $raw = $utf8Strict.GetString($bytes) } catch { $raw = $cp1251.GetString($bytes) }
+        foreach ($line in ($raw -split "`r?`n")) {
             if ($line -match '^\s*([^=;]+?)\s*=\s*(.*?)\s*$') {
                 $k = $Matches[1].Trim()
                 $v = $Matches[2].Trim()

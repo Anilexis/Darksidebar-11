@@ -10,19 +10,22 @@ $settingsPath = Join-Path $resourcesDir "Settings.inc"
 
 if (-not (Test-Path $settingsPath)) { exit }
 
+$utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-$content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+$bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
 
 $currentCity = "London"
-$currentLat = "57.1522"
-$currentLon = "65.5272"
+$currentLat = "51.5074"
+$currentLon = "-0.1278"
 
 if ($content -match '(?m)^WeatherCity=(.*)$') { $currentCity = $Matches[1].Trim() }
 if ($content -match '(?m)^WeatherLat=(.*)$') { $currentLat = $Matches[1].Trim() }
 if ($content -match '(?m)^WeatherLon=(.*)$') { $currentLon = $Matches[1].Trim() }
 
 $dictRuToEn = @{
-    "London" = "Лондон"
+    "Лондон" = "London"
     "Москва" = "Moscow"
     "Санкт-Петербург" = "St. Petersburg"
     "Екатеринбург" = "Yekaterinburg"
@@ -37,7 +40,7 @@ $dictRuToEn = @{
 }
 
 $dictEnToRu = @{
-    "Лондон" = "London"
+    "London" = "Лондон"
     "Moscow" = "Москва"
     "St. Petersburg" = "Санкт-Петербург"
     "Saint Petersburg" = "Санкт-Петербург"
@@ -48,7 +51,7 @@ $dictEnToRu = @{
     "Nizhny Novgorod" = "Нижний Новгород"
     "Samara" = "Самара"
     "Omsk" = "Омск"
-    "Челябинск" = "Челябинск"
+    "Chelyabinsk" = "Челябинск"
     "Ufa" = "Уфа"
     "Красноярск" = "Красноярск"
 }
@@ -86,15 +89,16 @@ if ($NewLang -eq "English") {
 $content = $content -replace '(?m)^Language=.*$', "Language=$NewLang"
 $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$newCity"
 
-[System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+[System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
 # Purge any WeatherCity from cache file so cache never overrides translated city
 $cachePath = Join-Path $resourcesDir "Cache\weather-data.inc"
 if (Test-Path $cachePath) {
     try {
-        $c = [System.IO.File]::ReadAllText($cachePath, $cp1251)
+        $cb = [System.IO.File]::ReadAllBytes($cachePath)
+        try { $c = $utf8Strict.GetString($cb) } catch { $c = $cp1251.GetString($cb) }
         $c = $c -replace '(?m)^WeatherCity=.*?\r?\n', ''
-        [System.IO.File]::WriteAllText($cachePath, $c, $cp1251)
+        [System.IO.File]::WriteAllText($cachePath, $c, $utf8NoBom)
     } catch { }
 }
 

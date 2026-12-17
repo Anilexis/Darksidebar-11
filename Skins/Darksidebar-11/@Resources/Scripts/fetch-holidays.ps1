@@ -20,9 +20,11 @@ if (-not (Test-Path $cacheDir)) {
 if ([string]::IsNullOrWhiteSpace($CountryCode)) {
     $CountryCode = "RU"
     if (Test-Path $settingsPath) {
+        $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
         $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-        $lines = [System.IO.File]::ReadAllLines($settingsPath, $cp1251)
-        foreach ($line in $lines) {
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $raw = $utf8Strict.GetString($bytes) } catch { $raw = $cp1251.GetString($bytes) }
+        foreach ($line in ($raw -split "`r?`n")) {
             if ($line -match '^\s*WeatherCountryCode\s*=\s*(.*?)\s*$') {
                 if ($Matches[1]) { $CountryCode = $Matches[1].Trim().ToUpperInvariant() }
             }
@@ -114,6 +116,6 @@ foreach ($k in ($holidays.Keys | Sort-Object)) {
 [void]$sb.AppendLine("}")
 [void]$sb.AppendLine("return M")
 
-$cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-[System.IO.File]::WriteAllText($outputLua, $sb.ToString(), $cp1251)
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($outputLua, $sb.ToString(), $utf8NoBom)
 Write-Host "Holidays generated for $CountryCode ($Year): $($holidays.Count) days"

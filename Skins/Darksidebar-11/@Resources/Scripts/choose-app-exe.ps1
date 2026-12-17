@@ -1,4 +1,4 @@
-# choose-app-exe.ps1
+﻿# choose-app-exe.ps1
 # Интерактивный выбор исполняемого файла (.exe) для клика по календарю или погоде
 param(
     [string]$Target = "Calendar"
@@ -90,8 +90,11 @@ $selectedPath = [NativePicker]::Pick($title)
 if ($selectedPath) {
     $selectedPath = $selectedPath.Trim()
     if ($selectedPath) {
+        $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
-        $content = [System.IO.File]::ReadAllText($settingsPath, $cp1251)
+        $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
+        try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
 
         if ($Target -eq "Calendar") {
             if ($content -match '(?m)^CalendarAppType=.*$') {
@@ -147,7 +150,7 @@ if ($selectedPath) {
             }
         }
 
-        [System.IO.File]::WriteAllText($settingsPath, $content, $cp1251)
+        [System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
 
         # Mirror to persistent external storage
         $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
