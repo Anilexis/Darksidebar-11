@@ -37,6 +37,7 @@ if ($Year -le 0) {
 }
 
 $holidays = @{}
+$workdays = @{}
 
 # 1. Если Россия (RU), формируем праздники РФ (ТК РФ ст. 112) + переносы
 if ($CountryCode -eq "RU") {
@@ -64,7 +65,7 @@ if ($CountryCode -eq "RU") {
     try {
         $url = "https://isdayoff.ru/api/getdata?year=" + $Year + "&country=ru"
         $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/1.0.0")
+        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/2.0.1")
         $raw = $wc.DownloadString($url).Trim()
         if ($raw.Length -ge 365) {
             $curDate = [DateTime]::new($Year, 1, 1)
@@ -76,6 +77,8 @@ if ($CountryCode -eq "RU") {
                     if (-not $holidays.ContainsKey($k)) {
                         $holidays[$k] = "Перенесенный выходной"
                     }
+                } elseif (($ch -eq '0' -or $ch -eq '2') -and $isWeekend) {
+                    $workdays[$k] = "Рабочий день (перенос)"
                 }
                 $curDate = $curDate.AddDays(1)
             }
@@ -85,7 +88,7 @@ if ($CountryCode -eq "RU") {
     try {
         $url = "https://date.nager.at/api/v3/PublicHolidays/" + $Year + "/" + $CountryCode
         $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/1.0.0")
+        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/2.0.1")
         $wc.Encoding = [System.Text.Encoding]::UTF8
         $jsonStr = $wc.DownloadString($url)
         Add-Type -AssemblyName System.Web.Extensions
@@ -109,7 +112,15 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine("M.days = {")
 
 foreach ($k in ($holidays.Keys | Sort-Object)) {
-    $val = $holidays[$k] -replace '"', '"'
+    $val = $holidays[$k].Replace('\', '\\').Replace('"', '\"')
+    [void]$sb.AppendLine("    [""$k""] = ""$val"",")
+}
+
+[void]$sb.AppendLine("}")
+[void]$sb.AppendLine("M.workdays = {")
+
+foreach ($k in ($workdays.Keys | Sort-Object)) {
+    $val = $workdays[$k].Replace('\', '\\').Replace('"', '\"')
     [void]$sb.AppendLine("    [""$k""] = ""$val"",")
 }
 

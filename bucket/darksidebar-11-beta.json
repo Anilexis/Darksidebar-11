@@ -47,7 +47,7 @@
             "        $rel = $entry.FullName.Substring(6)",
             "        $target = Join-Path $skinsDest $rel",
             "        if (Test-Path $target) {",
-            "            $isProtected = ($rel -like '*@Resources/Settings.inc*' -or $rel -like '*@Resources\\Settings.inc*' -or $rel -like '*@Resources/Cache/disks-*' -or $rel -like '*@Resources\\Cache\\disks-*' -or $rel -like '*@Resources/Cache/*-data.inc*' -or $rel -like '*@Resources\\Cache\\*status.inc*')",
+            "            $isProtected = ($rel -like '*@Resources/Settings.inc*' -or $rel -like '*@Resources\\Settings.inc*' -or $rel -like '*@Resources/Cache/disks-*' -or $rel -like '*@Resources\\Cache\\disks-*' -or $rel -like '*@Resources/Cache/*-data.inc*' -or $rel -like '*@Resources\\Cache\\*status.inc*' -or $rel -like '*@Resources/Cache/holidays.lua*' -or $rel -like '*@Resources\\Cache\\holidays.lua*')",
             "            if ($isProtected) { continue }",
             "        }",
             "        if ($entry.FullName.EndsWith('/')) {",

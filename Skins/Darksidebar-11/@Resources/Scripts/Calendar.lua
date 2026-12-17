@@ -28,7 +28,10 @@ local defaultRuHolidays = {
 }
 
 local holidaysData = nil
+local workdaysData = nil
 local lastLoadedYear = 0
+local lastLoadedCountry = ""
+local requestedFetch = {}
 
 local function setMeterOptions(meterName, opts)
     for k, v in pairs(opts) do
@@ -49,7 +52,29 @@ local function readText(path)
     return nil
 end
 
-local function loadHolidays(year)
+local function triggerFetchHolidays(country, year)
+    local key = country .. ":" .. tostring(year)
+    if requestedFetch[key] then return end
+    requestedFetch[key] = true
+    SKIN:Bang("!SetOption", "MeasureFetchHolidays", "Parameter",
+        string.format('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "#@#Scripts\\fetch-holidays.ps1" -CountryCode "%s" -Year %d', country, year))
+    SKIN:Bang("!UpdateMeasure", "MeasureFetchHolidays")
+    SKIN:Bang("!RunCommand:Run", "MeasureFetchHolidays")
+end
+
+local function loadHolidays(year, allowFetch)
+    local enabled = (SKIN:GetVariable("HolidaysEnabled", "1") ~= "0")
+    if not enabled then
+        holidaysData = nil
+        workdaysData = nil
+        lastLoadedYear = year
+        lastLoadedCountry = ""
+        return
+    end
+
+    local country = SKIN:GetVariable("WeatherCountryCode", "")
+    if country then country = country:upper() else country = "" end
+
     local resPath = SKIN:GetVariable("@", "")
     local path = resPath .. "Cache/holidays.lua"
     local content = readText(path)
@@ -61,14 +86,30 @@ local function loadHolidays(year)
         local chunk = loadstring(content, path)
         if chunk then
             local ok, h = pcall(chunk)
-            if ok and type(h) == "table" and type(h.days) == "table" then
-                holidaysData = h.days
-                lastLoadedYear = h.year or year
-                return
+            if ok and type(h) == "table" and type(h.days) == "table" and next(h.days) ~= nil then
+                local hYear = tonumber(h.year) or 0
+                local hCountry = (type(h.country) == "string") and h.country:upper() or ""
+                if hYear == year and (country == "" or hCountry == country) then
+                    holidaysData = h.days
+                    workdaysData = (type(h.workdays) == "table") and h.workdays or nil
+                    lastLoadedYear = hYear
+                    lastLoadedCountry = hCountry
+                    return
+                end
             end
         end
     end
+
     holidaysData = nil
+    workdaysData = nil
+    if allowFetch ~= false and country ~= "" then
+        triggerFetchHolidays(country, year)
+    end
+end
+
+function ReloadHolidays()
+    loadHolidays(viewYear, false)
+    RefreshGrid()
 end
 
 local viewYear = 2026
@@ -232,6 +273,7 @@ function RefreshGrid()
             local dateKey = string.format("%04d-%02d-%02d", viewYear, viewMonth, d)
             local shortKey = string.format("%02d-%02d", viewMonth, d)
             local holidayName = nil
+            local workdayName = workdaysData and workdaysData[dateKey] or nil
             if holidaysData then
                 holidayName = holidaysData[dateKey]
             elseif lang == "Russian" then
@@ -246,11 +288,14 @@ function RefreshGrid()
 
                 setMeterOptions("MeterTodayHighlight", { X = tostring(mx), Y = tostring(my) })
                 SKIN:Bang("!ShowMeter", "MeterTodayHighlight")
-                if isHoliday then tip = holidayName end
+                if isHoliday then tip = holidayName elseif workdayName then tip = workdayName end
             elseif isHoliday then
                 color = "240,110,40,255"
                 weight = "600"
                 tip = holidayName
+            elseif workdayName then
+                color = "230,235,245,255"
+                tip = workdayName
             elseif isWeekend then
                 color = "240,110,40,255"
             else

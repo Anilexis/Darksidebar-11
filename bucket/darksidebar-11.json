@@ -1,10 +1,10 @@
 {
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "Modern hardware-accelerated multifunctional desktop sidebar for Rainmeter 5.0+ on Windows 10/11 x64",
     "homepage": "https://github.com/Anilexis/Darksidebar-11",
     "license": "MIT",
-    "url": "https://github.com/Anilexis/Darksidebar-11/releases/download/v2.0.0/Darksidebar-11-v2.0.0.rmskin",
-    "hash": "C6136B5E3D7E1B024F6220578FF62A98593348832348881C911D4D13643C3F94",
+    "url": "https://github.com/Anilexis/Darksidebar-11/releases/download/v2.0.1/Darksidebar-11-v2.0.1.rmskin",
+    "hash": "4B4A28FF71F9BDBF07D081BDDDEC076F0931C70B69AB9BDEE582EED2A9183987",
     "installer": {
         "script": [
             "# 1-Click mutual uninstallation of competing channel while preserving user settings",
@@ -47,7 +47,7 @@
             "        $rel = $entry.FullName.Substring(6)",
             "        $target = Join-Path $skinsDest $rel",
             "        if (Test-Path $target) {",
-            "            $isProtected = ($rel -like '*@Resources/Settings.inc*' -or $rel -like '*@Resources\\Settings.inc*' -or $rel -like '*@Resources/Cache/disks-*' -or $rel -like '*@Resources\\Cache\\disks-*' -or $rel -like '*@Resources/Cache/*-data.inc*' -or $rel -like '*@Resources\\Cache\\*status.inc*')",
+            "            $isProtected = ($rel -like '*@Resources/Settings.inc*' -or $rel -like '*@Resources\\Settings.inc*' -or $rel -like '*@Resources/Cache/disks-*' -or $rel -like '*@Resources\\Cache\\disks-*' -or $rel -like '*@Resources/Cache/*-data.inc*' -or $rel -like '*@Resources\\Cache\\*status.inc*' -or $rel -like '*@Resources/Cache/holidays.lua*' -or $rel -like '*@Resources\\Cache\\holidays.lua*')",
             "            if ($isProtected) { continue }",
             "        }",
             "        if ($entry.FullName.EndsWith('/')) {",

@@ -5,6 +5,8 @@ local skinVariables = {
     ["Language"] = "Russian",
     ["CalendarFirstDay"] = "Monday",
     ["CalendarToolTip"] = "",
+    ["WeatherCountryCode"] = "RU",
+    ["HolidaysEnabled"] = "1",
     ["@"] = "./Skins/Darksidebar-11/@Resources/"
 }
 
@@ -143,5 +145,29 @@ if f then
     assert_eq(ok, true, 'Executing compiled chunk should succeed')
     assert_eq(type(res.days), 'table', 'Result days table is valid')
     os.remove(testBomPath)
+end
+-- Test 12: Dec 31, 2026 holiday highlight and transferred workday override
+local decTestPath = skinVariables['@'] .. 'Cache/holidays.lua'
+local origHolidays = nil
+local rfOrig = io.open(decTestPath, 'r')
+if rfOrig then origHolidays = rfOrig:read('*all'); rfOrig:close() end
+local hf = io.open(decTestPath, 'w')
+if hf then
+    hf:write("local M = {}\nM.country = 'RU'\nM.year = 2026\nM.days = { ['2026-12-31'] = 'Перенесенный выходной' }\nM.workdays = { ['2026-12-12'] = 'Рабочий день (перенос)' }\nreturn M\n")
+    hf:close()
+    bangs = {}
+    SetViewDate(2026, 12)
+    ReloadHolidays()
+    local dec31Color, dec12Color
+    for _, b in ipairs(bangs) do
+        if b.bang == "!SetOption" and b.args[1] == "MeterDay32" and b.args[2] == "FontColor" then dec31Color = b.args[3] end
+        if b.bang == "!SetOption" and b.args[1] == "MeterDay13" and b.args[2] == "FontColor" then dec12Color = b.args[3] end
+    end
+    assert_eq(dec31Color, "240,110,40,255", "Dec 31 2026 transferred day off should be orange")
+    assert_eq(dec12Color, "230,235,245,255", "Transferred working Saturday Dec 12 should be normal workday color")
+    if origHolidays then
+        local wf = io.open(decTestPath, 'w')
+        if wf then wf:write(origHolidays); wf:close() end
+    end
 end
 print(string.format("All %d Calendar.lua assertions PASSED successfully!", testCount))
