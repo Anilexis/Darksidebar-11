@@ -8,6 +8,7 @@ LangHumidity=Humidity
 LangWind=Wind
 LangSpeedUnit=m/s
 LangUpdated=Updated:
+LangRefreshWeather=Refresh weather
 
 ; Days of week (Calendar)
 LangDayMon=Mo

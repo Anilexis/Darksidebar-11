@@ -1,7 +1,34 @@
 ﻿-- Weather.lua for Darksidebar-11 (v2.0.0 - Rainmeter 5.0 Native)
--- Uses native WebParser JsonPointer measures, SKIN:SetVariable batching, and SKIN:WriteTextFile (UTF-8)
+-- Uses native WebParser JsonPointer measures, SKIN:SetVariable, and SKIN:WriteTextFile (UTF-8)
+
+Weather = Weather or {}
+
+local RETRY_BASE_SEC = 30
+local RETRY_MAX_SEC = 300
+local WAKE_DELAY_SEC = 15
+local STARTUP_WATCHDOG_SEC = 90
+local STALE_WATCHDOG_SEC = 1200
+local REFETCH_COOLDOWN_SEC = 60
 
 local cachePath = ""
+local lastSuccessTime = 0
+local lastRefetchTime = 0
+local nextScheduledFetch = 0
+local retryCount = 0
+local lastSavedDate = ""
+local lastSavedTime = ""
+local lastCheckedDate = ""
+local isManualRefreshing = false
+
+local function getNow()
+    if Weather._now then return Weather._now() end
+    return os.time()
+end
+
+local function getDate(fmt)
+    if Weather._date then return Weather._date(fmt) end
+    return os.date(fmt)
+end
 
 local function GetWmoDescription(code, lang)
     code = math.floor(tonumber(code) or 0)
@@ -115,7 +142,9 @@ end
 
 local function applyVariables(vars)
     if SKIN.SetVariable then
-        SKIN:SetVariable(vars)
+        for k, v in pairs(vars) do
+            SKIN:SetVariable(k, tostring(v))
+        end
     else
         for k, v in pairs(vars) do
             SKIN:Bang("!SetVariable", k, tostring(v))
@@ -135,8 +164,113 @@ local function writeCacheFile(path, content)
     end
 end
 
+local function FormatUpdatedLabel(savedDate, savedTime, todayDate)
+    if not savedTime or savedTime == "" or savedTime == "--" then
+        return "--"
+    end
+    if savedDate and savedDate ~= "" and savedDate ~= todayDate then
+        local _, m, d = savedDate:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+        if m and d then
+            return string.format("%s.%s %s", d, m, savedTime)
+        end
+    end
+    return savedTime
+end
+
+local function syncUpdatedLabel(redrawOnChange)
+    if isManualRefreshing then return end
+    local todayDate = getDate("%Y-%m-%d")
+    local label = FormatUpdatedLabel(lastSavedDate, lastSavedTime, todayDate)
+    if lastCheckedDate ~= todayDate or SKIN:GetVariable("WeatherLastUpdated", "") ~= label then
+        lastCheckedDate = todayDate
+        applyVariables({ WeatherLastUpdated = label })
+        if redrawOnChange then
+            SKIN:Bang("!UpdateMeter", "MeterWeatherUpdated")
+            SKIN:Bang("!Redraw")
+        end
+    end
+end
+
+local function triggerRefetch(now)
+    nextScheduledFetch = 0
+    lastRefetchTime = now
+    SKIN:Bang("!WebParser:Refetch", "MeasureWeatherParent")
+    SKIN:Bang("!UpdateMeasure", "MeasureWeatherParent")
+end
+
 function Initialize()
     cachePath = SKIN:GetVariable("@") .. "Cache\\weather-data.inc"
+    lastSuccessTime = 0
+    lastRefetchTime = getNow()
+    nextScheduledFetch = 0
+    retryCount = 0
+    isManualRefreshing = false
+
+    lastSavedDate = SKIN:GetVariable("WeatherLastUpdatedDate", "")
+    lastSavedTime = SKIN:GetVariable("WeatherLastUpdatedTime", "")
+    if lastSavedTime == "" then
+        lastSavedTime = SKIN:GetVariable("WeatherLastUpdated", "")
+    end
+    lastCheckedDate = ""
+    syncUpdatedLabel(false)
+end
+
+function OnFetchError(reason)
+    local now = getNow()
+    retryCount = retryCount + 1
+    local delay = math.min(RETRY_BASE_SEC * (2 ^ (retryCount - 1)), RETRY_MAX_SEC)
+    nextScheduledFetch = now + delay
+    lastRefetchTime = now
+    if isManualRefreshing then
+        isManualRefreshing = false
+        lastCheckedDate = ""
+        syncUpdatedLabel(true)
+    end
+end
+
+function OnWake()
+    local now = getNow()
+    retryCount = 0
+    nextScheduledFetch = now + WAKE_DELAY_SEC
+    lastRefetchTime = now
+end
+
+function RefreshNow()
+    isManualRefreshing = true
+    retryCount = 0
+    applyVariables({ WeatherLastUpdated = "..." })
+    SKIN:Bang("!UpdateMeter", "MeterWeatherUpdated")
+    SKIN:Bang("!Redraw")
+    triggerRefetch(getNow())
+end
+
+function Update()
+    local now = getNow()
+    syncUpdatedLabel(true)
+
+    if nextScheduledFetch > 0 then
+        if now >= nextScheduledFetch then
+            triggerRefetch(now)
+        end
+        return
+    end
+
+    if lastSuccessTime == 0 then
+        local waitSec = math.min(STARTUP_WATCHDOG_SEC * (2 ^ retryCount), RETRY_MAX_SEC)
+        if (now - lastRefetchTime) >= waitSec then
+            retryCount = retryCount + 1
+            triggerRefetch(now)
+        end
+        return
+    end
+
+    if (now - lastSuccessTime) >= STALE_WATCHDOG_SEC then
+        local waitSec = math.min(REFETCH_COOLDOWN_SEC * (2 ^ retryCount), RETRY_MAX_SEC)
+        if (now - lastRefetchTime) >= waitSec then
+            retryCount = retryCount + 1
+            triggerRefetch(now)
+        end
+    end
 end
 
 function Parse()
@@ -158,6 +292,7 @@ function Parse()
     local rawD3Max = readMeasureNumber("MeasureWeatherD3Max")
 
     if not rawCurTemp or not rawCode or not rawD1Min or not rawD1Max then
+        OnFetchError("incomplete")
         return
     end
 
@@ -186,11 +321,23 @@ function Parse()
         windUnit = (lang == "English") and "m/s" or "м/с"
     end
 
+    local now = getNow()
+    lastSuccessTime = now
+    lastRefetchTime = now
+    nextScheduledFetch = 0
+    retryCount = 0
+    isManualRefreshing = false
+
     local windDir = GetWindDirection(rawWindDir, lang)
     local desc = GetWmoDescription(rawCode, lang)
     local descDisplay = WrapDescription(desc)
     local icon = GetWeatherIcon(rawCode)
-    local timeStr = os.date("%H:%M")
+    local todayDate = getDate("%Y-%m-%d")
+    local timeStr = getDate("%H:%M")
+
+    lastSavedDate = todayDate
+    lastSavedTime = timeStr
+    lastCheckedDate = todayDate
 
     local d1Min = toTemp(rawD1Min)
     local d1Max = toTemp(rawD1Max)
@@ -219,6 +366,8 @@ function Parse()
         WeatherDescDisplay = descDisplay,
         WeatherIcon = icon,
         WeatherLastUpdated = timeStr,
+        WeatherLastUpdatedDate = todayDate,
+        WeatherLastUpdatedTime = timeStr,
         WeatherDay1Name = day1Name,
         WeatherDay1Min = tostring(d1Min),
         WeatherDay1Max = tostring(d1Max),
@@ -251,6 +400,8 @@ function Parse()
             "WeatherDescDisplay=" .. descIni,
             "WeatherIcon=" .. icon,
             "WeatherLastUpdated=" .. timeStr,
+            "WeatherLastUpdatedDate=" .. todayDate,
+            "WeatherLastUpdatedTime=" .. timeStr,
             "WeatherStatus=Ok",
             "",
             "WeatherDay1Name=" .. day1Name,
@@ -278,4 +429,10 @@ Weather.WrapDescription = WrapDescription
 Weather.GetWmoDescription = GetWmoDescription
 Weather.GetWeatherIcon = GetWeatherIcon
 Weather.GetWindDirection = GetWindDirection
+Weather.FormatUpdatedLabel = FormatUpdatedLabel
+Weather.Initialize = Initialize
+Weather.OnFetchError = OnFetchError
+Weather.OnWake = OnWake
+Weather.RefreshNow = RefreshNow
+Weather.Update = Update
 Weather.Parse = Parse

@@ -33,11 +33,18 @@ SKIN = {
         if skinVariables[k] ~= nil then return skinVariables[k] end
         return def
     end,
-    SetVariable = function(self, tbl, val)
-        if type(tbl) == "table" then
-            for k, v in pairs(tbl) do skinVariables[k] = tostring(v) end
-        else
-            skinVariables[tbl] = tostring(val)
+    SetVariable = function(self, ...)
+        local args = { ... }
+        if type(args[1]) == "table" then
+            -- Rainmeter 5.0 LuaBindingSkin.cpp accepts varargs of 2-element 1-indexed arrays: {name, value}
+            -- Key-value hash tables are ignored by Rainmeter 5.0 (lua_rawgeti(L, i, 1) is nil).
+            for _, pair in ipairs(args) do
+                if type(pair) == "table" and type(pair[1]) == "string" and pair[2] ~= nil then
+                    skinVariables[pair[1]] = tostring(pair[2])
+                end
+            end
+        elseif type(args[1]) == "string" and args[2] ~= nil then
+            skinVariables[args[1]] = tostring(args[2])
         end
     end,
     GetMeasure = function(self, name)
@@ -55,7 +62,29 @@ SKIN = {
     end
 }
 
+local fakeNow = 1000000
+local fakeDate = "2026-12-23"
+local fakeTime = "21:35"
+
+Weather = Weather or {}
+Weather._now = function() return fakeNow end
+Weather._date = function(fmt)
+    if fmt == "%Y-%m-%d" then return fakeDate end
+    if fmt == "%H:%M" then return fakeTime end
+    return os.date(fmt)
+end
+
 dofile("Skins/Darksidebar-11/@Resources/Scripts/Weather.lua")
+
+local function countRefetchBangs()
+    local c = 0
+    for _, b in ipairs(bangs) do
+        if b[1] == "!WebParser:Refetch" and b[2] == "MeasureWeatherParent" then
+            c = c + 1
+        end
+    end
+    return c
+end
 
 local testCount = 0
 local function assert_eq(actual, expected, msg)
@@ -104,5 +133,115 @@ local cacheFile = writtenFiles["./Skins/Darksidebar-11/@Resources/Cache\\weather
 assert_eq(cacheFile ~= nil, true, "cache file written via SKIN:WriteTextFile")
 assert_eq(cacheFile.enc, "UTF-8", "cache file written in UTF-8")
 assert_eq(cacheFile.content:find("WeatherDescDisplay=небольшой#CRLF#снег", 1, true) ~= nil, true, "cache file stores #CRLF# for wrapped description")
+assert_eq(cacheFile.content:find("WeatherLastUpdatedDate=2026-12-23", 1, true) ~= nil, true, "cache file stores WeatherLastUpdatedDate")
+assert_eq(cacheFile.content:find("WeatherLastUpdatedTime=21:35", 1, true) ~= nil, true, "cache file stores WeatherLastUpdatedTime")
+
+-- 4. FormatUpdatedLabel tests
+assert_eq(Weather.FormatUpdatedLabel("2026-12-23", "21:35", "2026-12-23"), "21:35", "same day keeps HH:MM")
+assert_eq(Weather.FormatUpdatedLabel("2026-12-20", "21:35", "2026-12-23"), "20.12 21:35", "previous day shows DD.MM HH:MM")
+assert_eq(Weather.FormatUpdatedLabel("", "21:35", "2026-12-23"), "21:35", "missing date keeps HH:MM")
+assert_eq(Weather.FormatUpdatedLabel("2026-12-20", "--", "2026-12-23"), "--", "placeholder stays --")
+
+-- 5. OnFetchError exponential backoff & reset on Parse()
+fakeNow = 1000000
+Initialize()
+bangs = {}
+OnFetchError("connect") -- retry 1 -> +30s
+fakeNow = 1000029
+Update()
+assert_eq(countRefetchBangs(), 0, "no refetch before 30s backoff")
+fakeNow = 1000030
+Update()
+assert_eq(countRefetchBangs(), 1, "refetch fires at 30s")
+
+OnFetchError("connect") -- retry 2 -> +60s
+fakeNow = 1000089
+Update()
+assert_eq(countRefetchBangs(), 1, "no refetch before 60s backoff")
+fakeNow = 1000090
+Update()
+assert_eq(countRefetchBangs(), 2, "refetch fires at 60s")
+
+OnFetchError("connect") -- retry 3 -> +120s
+OnFetchError("connect") -- retry 4 -> +240s
+OnFetchError("connect") -- retry 5 -> capped at +300s
+fakeNow = 1000389
+Update()
+assert_eq(countRefetchBangs(), 2, "no refetch before 300s cap")
+fakeNow = 1000390
+Update()
+assert_eq(countRefetchBangs(), 3, "refetch fires at 300s cap")
+
+-- Parse() resets backoff
+Parse()
+OnFetchError("connect") -- should be back to 30s
+fakeNow = 1000419
+Update()
+assert_eq(countRefetchBangs(), 3, "no refetch before reset 30s")
+fakeNow = 1000420
+Update()
+assert_eq(countRefetchBangs(), 4, "backoff reset to 30s after Parse()")
+
+-- 6. OnWake() delayed refetch (15s)
+bangs = {}
+fakeNow = 1001000
+OnWake()
+fakeNow = 1001014
+Update()
+assert_eq(countRefetchBangs(), 0, "no wake refetch before 15s")
+fakeNow = 1001015
+Update()
+assert_eq(countRefetchBangs(), 1, "wake refetch fires at 15s")
+
+-- 7. RefreshNow() immediate refetch + visual feedback & error restore
+bangs = {}
+fakeDate = "2026-12-23"
+fakeTime = "21:35"
+Parse()
+bangs = {}
+RefreshNow()
+assert_eq(skinVariables["WeatherLastUpdated"], "...", "RefreshNow sets pending '...' label")
+assert_eq(countRefetchBangs(), 1, "RefreshNow triggers immediate refetch")
+
+OnFetchError("connect")
+assert_eq(skinVariables["WeatherLastUpdated"], "21:35", "OnFetchError restores cached label after manual RefreshNow")
+
+bangs = {}
+fakeTime = "22:15"
+RefreshNow()
+assert_eq(skinVariables["WeatherLastUpdated"], "...", "RefreshNow sets pending '...' before Parse")
+Parse()
+assert_eq(skinVariables["WeatherLastUpdated"], "22:15", "Parse updates WeatherLastUpdated after RefreshNow")
+
+-- 8. Startup watchdog (90s) and runtime stale watchdog (1200s)
+fakeNow = 2000000
+Initialize()
+bangs = {}
+fakeNow = 2000089
+Update()
+assert_eq(countRefetchBangs(), 0, "startup watchdog does not fire before 90s")
+fakeNow = 2000090
+Update()
+assert_eq(countRefetchBangs(), 1, "startup watchdog fires at 90s")
+
+Parse() -- sets lastSuccessTime = 2000090
+bangs = {}
+fakeNow = 2001289
+Update()
+assert_eq(countRefetchBangs(), 0, "stale watchdog does not fire before 1200s")
+fakeNow = 2001290
+Update()
+assert_eq(countRefetchBangs(), 1, "stale watchdog fires at 1200s")
+
+-- 9. Incomplete Parse() schedules retry instead of silent return
+bangs = {}
+local savedTemp = measureValues.MeasureWeatherTemp
+measureValues.MeasureWeatherTemp = nil
+fakeNow = 3000000
+Parse()
+measureValues.MeasureWeatherTemp = savedTemp
+fakeNow = 3000030
+Update()
+assert_eq(countRefetchBangs(), 1, "incomplete Parse() schedules 30s retry")
 
 print(string.format("All %d Weather.lua assertions PASSED successfully!", testCount))

@@ -8,6 +8,7 @@ LangHumidity=Влажность
 LangWind=Ветер
 LangSpeedUnit=м/с
 LangUpdated=Обн:
+LangRefreshWeather=Обновить погоду
 
 ; Дни недели (Календарь)
 LangDayMon=Пн
