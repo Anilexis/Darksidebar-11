@@ -170,4 +170,51 @@ if hf then
         if wf then wf:write(origHolidays); wf:close() end
     end
 end
+-- Test 13: Today highlight preserves weekend/holiday orange and keeps weekday/transferred-workday white
+local hf13 = io.open(decTestPath, 'w')
+if hf13 then
+    hf13:write("local M = {}\nM.country = 'RU'\nM.year = 2026\nM.days = { ['2026-12-31'] = 'Перенесенный выходной' }\nM.workdays = { ['2026-12-12'] = 'Рабочий день (перенос)' }\nreturn M\n")
+    hf13:close()
+
+    local function findMeterOption(meterName, optName)
+        for _, b in ipairs(bangs) do
+            if b.bang == "!SetOption" and b.args[1] == meterName and b.args[2] == optName then
+                return b.args[3]
+            end
+        end
+        return nil
+    end
+
+    local cases = {
+        { day = 26, meter = "MeterDay27", color = "240,110,40,255", weight = "700", tip = nil, desc = "Saturday today should stay orange" },
+        { day = 31, meter = "MeterDay32", color = "240,110,40,255", weight = "700", tip = "Перенесенный выходной", desc = "Weekday holiday today should stay orange" },
+        { day = 12, meter = "MeterDay13", color = "255,255,255,255", weight = "700", tip = "Рабочий день (перенос)", desc = "Transferred working Saturday today should be white" },
+        { day = 9,  meter = "MeterDay10", color = "255,255,255,255", weight = "700", tip = nil, desc = "Regular weekday today should be white" }
+    }
+
+    skinVariables["Language"] = "Russian"
+    skinVariables["CalendarFirstDay"] = "Monday"
+
+    for _, c in ipairs(cases) do
+        os.date = function(fmt)
+            if fmt == "*t" then
+                return { year = 2026, month = 12, day = c.day, hour = 12, min = 0, sec = 0 }
+            end
+            return origDate(fmt)
+        end
+        bangs = {}
+        ResetToday()
+        assert_eq(findMeterOption(c.meter, "FontColor"), c.color, c.desc .. " (FontColor)")
+        assert_eq(findMeterOption(c.meter, "FontWeight"), c.weight, c.desc .. " (FontWeight)")
+        if c.tip ~= nil then
+            assert_eq(findMeterOption(c.meter, "ToolTipText"), c.tip, c.desc .. " (ToolTipText)")
+        end
+    end
+
+    os.date = origDate
+    if origHolidays then
+        local wf = io.open(decTestPath, 'w')
+        if wf then wf:write(origHolidays); wf:close() end
+    end
+end
 print(string.format("All %d Calendar.lua assertions PASSED successfully!", testCount))

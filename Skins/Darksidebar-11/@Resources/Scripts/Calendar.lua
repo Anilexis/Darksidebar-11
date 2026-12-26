@@ -281,15 +281,9 @@ function RefreshGrid()
             end
             local isHoliday = (holidayName ~= nil)
 
-            if viewYear == todayYear and viewMonth == todayMonth and d == todayDay then
-                color = "255,255,255,255"
-                weight = "700"
-                todayVisible = true
+            local isToday = (viewYear == todayYear and viewMonth == todayMonth and d == todayDay)
 
-                setMeterOptions("MeterTodayHighlight", { X = tostring(mx), Y = tostring(my) })
-                SKIN:Bang("!ShowMeter", "MeterTodayHighlight")
-                if isHoliday then tip = holidayName elseif workdayName then tip = workdayName end
-            elseif isHoliday then
+            if isHoliday then
                 color = "240,110,40,255"
                 weight = "600"
                 tip = holidayName
@@ -300,6 +294,17 @@ function RefreshGrid()
                 color = "240,110,40,255"
             else
                 color = "230,235,245,255"
+            end
+
+            if isToday then
+                if not isHoliday and (workdayName or not isWeekend) then
+                    color = "255,255,255,255"
+                end
+                weight = "700"
+                todayVisible = true
+
+                setMeterOptions("MeterTodayHighlight", { X = tostring(mx), Y = tostring(my) })
+                SKIN:Bang("!ShowMeter", "MeterTodayHighlight")
             end
         else
             dayText = tostring(cell - (firstCol + totalDaysCurrent))

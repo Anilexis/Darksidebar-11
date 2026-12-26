@@ -1,10 +1,10 @@
 {
-    "version": "2.0.2",
+    "version": "2.0.3",
     "description": "Modern hardware-accelerated multifunctional desktop sidebar for Rainmeter 5.0+ on Windows 10/11 x64",
     "homepage": "https://github.com/Anilexis/Darksidebar-11",
     "license": "MIT",
-    "url": "https://github.com/Anilexis/Darksidebar-11/releases/download/v2.0.2/Darksidebar-11-v2.0.2.rmskin",
-    "hash": "2C8077F6F77112BD28296D5A3AAA6168727FA8E364CCA4677E26C278A8951C3D",
+    "url": "https://github.com/Anilexis/Darksidebar-11/releases/download/v2.0.3/Darksidebar-11-v2.0.3.rmskin",
+    "hash": "1F45B073F4F914307F6EC0197BA02291EDED677DE498B157339D160F77EC21AF",
     "installer": {
         "script": [
             "# 1-Click mutual uninstallation of competing channel while preserving user settings",
