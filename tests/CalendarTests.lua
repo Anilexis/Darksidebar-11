@@ -186,10 +186,10 @@ if hf13 then
     end
 
     local cases = {
-        { day = 26, meter = "MeterDay27", color = "240,110,40,255", weight = "700", tip = nil, desc = "Saturday today should stay orange" },
-        { day = 31, meter = "MeterDay32", color = "240,110,40,255", weight = "700", tip = "Перенесенный выходной", desc = "Weekday holiday today should stay orange" },
-        { day = 12, meter = "MeterDay13", color = "255,255,255,255", weight = "700", tip = "Рабочий день (перенос)", desc = "Transferred working Saturday today should be white" },
-        { day = 9,  meter = "MeterDay10", color = "255,255,255,255", weight = "700", tip = nil, desc = "Regular weekday today should be white" }
+        { day = 26, meter = "MeterDay27", color = "240,110,40,255", weight = "700", tip = nil, inline = "Shadow | 0 | 0 | 2.0 | 0,10,20,255", desc = "Saturday today should stay orange with dark glow" },
+        { day = 31, meter = "MeterDay32", color = "240,110,40,255", weight = "700", tip = "Перенесенный выходной", inline = "Shadow | 0 | 0 | 2.0 | 0,10,20,255", desc = "Weekday holiday today should stay orange with dark glow" },
+        { day = 12, meter = "MeterDay13", color = "255,255,255,255", weight = "700", tip = "Рабочий день (перенос)", inline = "Shadow | 0 | 0 | 2.0 | 0,10,20,255", desc = "Transferred working Saturday today should be white with dark glow" },
+        { day = 9,  meter = "MeterDay10", color = "255,255,255,255", weight = "700", tip = nil, inline = "Shadow | 0 | 0 | 2.0 | 0,10,20,255", desc = "Regular weekday today should be white with dark glow" }
     }
 
     skinVariables["Language"] = "Russian"
@@ -206,10 +206,19 @@ if hf13 then
         ResetToday()
         assert_eq(findMeterOption(c.meter, "FontColor"), c.color, c.desc .. " (FontColor)")
         assert_eq(findMeterOption(c.meter, "FontWeight"), c.weight, c.desc .. " (FontWeight)")
+        assert_eq(findMeterOption(c.meter, "InlineSetting"), c.inline, c.desc .. " (InlineSetting)")
+        assert_eq(findMeterOption("MeterDay2", "InlineSetting"), "", "Non-today cell should have no glow")
         if c.tip ~= nil then
             assert_eq(findMeterOption(c.meter, "ToolTipText"), c.tip, c.desc .. " (ToolTipText)")
         end
     end
+
+    assert_eq(findMeterOption("MeterMonthYear", "Text"), "Декабрь 2026", "Russian calendar header should show full month name")
+    skinVariables["Language"] = "English"
+    bangs = {}
+    RefreshGrid()
+    assert_eq(findMeterOption("MeterMonthYear", "Text"), "December 2026", "English calendar header should show full month name")
+    skinVariables["Language"] = "Russian"
 
     os.date = origDate
     if origHolidays then

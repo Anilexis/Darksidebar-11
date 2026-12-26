@@ -1,12 +1,12 @@
 ﻿-- Calendar.lua for Darksidebar-11 (v2.0.0 - Rainmeter 5.0 Native)
-local monthsRuShort = {
-    "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
-    "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"
+local monthsRu = {
+    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
 }
 
-local monthsEnShort = {
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+local monthsEn = {
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
 }
 
 local headerMeters = {
@@ -215,7 +215,7 @@ function RefreshGrid()
     local isMondayFirst = (firstDaySetting ~= "Sunday")
     local calTip = SKIN:GetVariable("CalendarToolTip", "")
 
-    local months = (lang == "English") and monthsEnShort or monthsRuShort
+    local months = (lang == "English") and monthsEn or monthsRu
     local titleText = string.format("%s %d", months[viewMonth], viewYear)
     setMeterOptions("MeterMonthYear", { Text = titleText })
 
@@ -250,6 +250,10 @@ function RefreshGrid()
         local color = "80,85,95,140"
         local weight = "400"
         local tip = calTip
+        local padding = "0,0,0,0"
+        local inlinePattern = ""
+        local inlineSetting = ""
+        local inlineSetting2 = ""
         local col = ((cell - 1) % 7)
         local row = math.floor((cell - 1) / 7)
 
@@ -301,6 +305,10 @@ function RefreshGrid()
                     color = "255,255,255,255"
                 end
                 weight = "700"
+                padding = "4,4,4,4"
+                inlinePattern = ".*"
+                inlineSetting = "Shadow | 0 | 0 | 2.0 | 0,10,20,255"
+                inlineSetting2 = "Shadow | 0 | 0 | 1.0 | 0,10,20,255"
                 todayVisible = true
 
                 setMeterOptions("MeterTodayHighlight", { X = tostring(mx), Y = tostring(my) })
@@ -316,7 +324,11 @@ function RefreshGrid()
             Text = dayText,
             FontColor = color,
             FontWeight = weight,
-            ToolTipText = tip
+            ToolTipText = tip,
+            Padding = padding,
+            InlinePattern = inlinePattern,
+            InlineSetting = inlineSetting,
+            InlineSetting2 = inlineSetting2
         })
     end
 
