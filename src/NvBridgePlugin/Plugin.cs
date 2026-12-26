@@ -14,6 +14,9 @@ namespace NvBridgePlugin {
         static extern IntPtr LoadLibrary(string lpFileName);
 
         [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool FreeLibrary(IntPtr hModule);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
         static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
 
         [DllImport("user32.dll")]
@@ -71,7 +74,10 @@ namespace NvBridgePlugin {
         delegate IntPtr FvQueryInterfaceDelegate(uint index);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        delegate int FvInitDelegate();
+        delegate int FvInitDelegate(IntPtr module, IntPtr queryInterface);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        delegate int FvShutdownDelegate();
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         delegate int FvCreateSessionDelegate(out IntPtr session);
@@ -141,17 +147,24 @@ namespace NvBridgePlugin {
         static IntPtr nvmlDevice = IntPtr.Zero;
 
         static bool fvInitialized = false;
+        static IntPtr fvModule = IntPtr.Zero;
         static IntPtr fvSession = IntPtr.Zero;
         static FvSampleDataDelegate? fvSampleData;
         static FvReadDataDelegate? fvReadData;
         static FvStopSessionDelegate? fvStopSession;
         static FvDestroySessionDelegate? fvDestroySession;
+        static FvShutdownDelegate? fvShutdown;
 
         static Thread? workerThread;
         static volatile bool isRunning = false;
         static int refCount = 0;
         static readonly object lockObj = new object();
+        static readonly object nativeLifecycleLock = new object();
+        static readonly ManualResetEventSlim stopEvent = new ManualResetEventSlim(false);
+        static CancellationTokenSource? lhmCts;
         static readonly HttpClient lhmClient = new HttpClient { Timeout = TimeSpan.FromMilliseconds(350) };
+
+        public static bool IsWorkerAlive => workerThread?.IsAlive ?? false;
 
         static string QueryProcessorName() {
             try {
@@ -191,6 +204,9 @@ namespace NvBridgePlugin {
                 refCount++;
                 if (workerThread == null || !workerThread.IsAlive) {
                     isRunning = true;
+                    stopEvent.Reset();
+                    lhmCts?.Dispose();
+                    lhmCts = new CancellationTokenSource();
                     workerThread = new Thread(WorkerLoop) {
                         IsBackground = true,
                         Name = "NvBridgePlugin_Worker"
@@ -201,9 +217,22 @@ namespace NvBridgePlugin {
         }
 
         public static void Release() {
+            Thread? threadToJoin = null;
             lock (lockObj) {
                 refCount--;
-                if (refCount < 0) refCount = 0;
+                if (refCount <= 0) {
+                    refCount = 0;
+                    isRunning = false;
+                    stopEvent.Set();
+                    try { lhmCts?.Cancel(); } catch { }
+                    threadToJoin = workerThread;
+                    workerThread = null;
+                }
+            }
+            if (threadToJoin != null && threadToJoin.IsAlive && threadToJoin != Thread.CurrentThread) {
+                try {
+                    threadToJoin.Join(2500);
+                } catch { }
             }
         }
 
@@ -242,9 +271,14 @@ namespace NvBridgePlugin {
 
                 IntPtr hModule = LoadLibrary(dllPath);
                 if (hModule == IntPtr.Zero) return;
+                fvModule = hModule;
 
                 IntPtr pQi = GetProcAddress(hModule, "fv_QueryInterface");
-                if (pQi == IntPtr.Zero) return;
+                if (pQi == IntPtr.Zero) {
+                    FreeLibrary(fvModule);
+                    fvModule = IntPtr.Zero;
+                    return;
+                }
 
                 var fvQi = Marshal.GetDelegateForFunctionPointer<FvQueryInterfaceDelegate>(pQi);
                 var fvInit = Marshal.GetDelegateForFunctionPointer<FvInitDelegate>(fvQi(7));
@@ -255,30 +289,51 @@ namespace NvBridgePlugin {
                 fvReadData = Marshal.GetDelegateForFunctionPointer<FvReadDataDelegate>(fvQi(4));
                 var fvStartSession = Marshal.GetDelegateForFunctionPointer<FvStartSessionDelegate>(fvQi(5));
                 fvStopSession = Marshal.GetDelegateForFunctionPointer<FvStopSessionDelegate>(fvQi(6));
+                IntPtr pShutdown = fvQi(8);
+                fvShutdown = pShutdown != IntPtr.Zero ? Marshal.GetDelegateForFunctionPointer<FvShutdownDelegate>(pShutdown) : null;
 
-                fvInit();
+                fvInit(hModule, pQi);
                 int rCreate = fvCreateSession(out fvSession);
                 if (rCreate == 0 && fvSession != IntPtr.Zero) {
                     fvEnableMetrics(fvSession, new uint[] { eAvgFPS, eCPUPkgTemp }, 2);
-                    fvStartSession(fvSession);
+                    int rStart = fvStartSession(fvSession);
+                    if (rStart == 0 || rStart == 0x14 /* FV_SDK_SESSION_IN_PROGRESS */) {
+                        tempBuffer[0].baseMetric.baseversion = (uint)(Marshal.SizeOf<BaseMetric_v1>() | (1 << 16));
+                        tempBuffer[0].version = (uint)(Marshal.SizeOf<CPUPkgTemp_v1>() | (1 << 16));
+                        tempHandle = GCHandle.Alloc(tempBuffer, GCHandleType.Pinned);
+                        pTempBuf = tempHandle.AddrOfPinnedObject();
 
-                    tempBuffer[0].baseMetric.baseversion = (uint)(Marshal.SizeOf<BaseMetric_v1>() | (1 << 16));
-                    tempBuffer[0].version = (uint)(Marshal.SizeOf<CPUPkgTemp_v1>() | (1 << 16));
-                    tempHandle = GCHandle.Alloc(tempBuffer, GCHandleType.Pinned);
-                    pTempBuf = tempHandle.AddrOfPinnedObject();
+                        for (int i = 0; i < fpsBuffer.Length; i++) {
+                            fpsBuffer[i].baseMetric.baseversion = (uint)(Marshal.SizeOf<BaseMetric_v1>() | (1 << 16));
+                            fpsBuffer[i].version = (uint)(Marshal.SizeOf<AvgFPS_v1>() | (1 << 16));
+                            fpsBuffer[i].mFPS.version = (uint)(Marshal.SizeOf<FPS_v1>() | (1 << 16));
+                        }
+                        fpsHandle = GCHandle.Alloc(fpsBuffer, GCHandleType.Pinned);
+                        pFpsBuf = fpsHandle.AddrOfPinnedObject();
 
-                    for (int i = 0; i < fpsBuffer.Length; i++) {
-                        fpsBuffer[i].baseMetric.baseversion = (uint)(Marshal.SizeOf<BaseMetric_v1>() | (1 << 16));
-                        fpsBuffer[i].version = (uint)(Marshal.SizeOf<AvgFPS_v1>() | (1 << 16));
-                        fpsBuffer[i].mFPS.version = (uint)(Marshal.SizeOf<FPS_v1>() | (1 << 16));
+                        fvInitialized = true;
+                        return;
                     }
-                    fpsHandle = GCHandle.Alloc(fpsBuffer, GCHandleType.Pinned);
-                    pFpsBuf = fpsHandle.AddrOfPinnedObject();
+                    try { fvDestroySession?.Invoke(fvSession); } catch { }
+                    fvSession = IntPtr.Zero;
+                }
 
-                    fvInitialized = true;
+                try { fvShutdown?.Invoke(); } catch { }
+                fvSampleData = null;
+                fvReadData = null;
+                fvStopSession = null;
+                fvDestroySession = null;
+                fvShutdown = null;
+                if (fvModule != IntPtr.Zero) {
+                    FreeLibrary(fvModule);
+                    fvModule = IntPtr.Zero;
                 }
             } catch {
                 fvInitialized = false;
+                if (fvModule != IntPtr.Zero) {
+                    try { FreeLibrary(fvModule); } catch { }
+                    fvModule = IntPtr.Zero;
+                }
             }
         }
 
@@ -313,144 +368,183 @@ namespace NvBridgePlugin {
             return false;
         }
 
+        static void CleanupNative() {
+            lock (nativeLifecycleLock) {
+                if (fvInitialized || fvSession != IntPtr.Zero) {
+                    if (fvSession != IntPtr.Zero) {
+                        try { fvStopSession?.Invoke(fvSession); } catch { }
+                        try { fvDestroySession?.Invoke(fvSession); } catch { }
+                        fvSession = IntPtr.Zero;
+                    }
+                    try { fvShutdown?.Invoke(); } catch { }
+                    fvInitialized = false;
+                }
+                fvSampleData = null;
+                fvReadData = null;
+                fvStopSession = null;
+                fvDestroySession = null;
+                fvShutdown = null;
+                if (fvModule != IntPtr.Zero) {
+                    try { FreeLibrary(fvModule); } catch { }
+                    fvModule = IntPtr.Zero;
+                }
+                if (tempHandle.IsAllocated) {
+                    try { tempHandle.Free(); } catch { }
+                    pTempBuf = IntPtr.Zero;
+                }
+                if (fpsHandle.IsAllocated) {
+                    try { fpsHandle.Free(); } catch { }
+                    pFpsBuf = IntPtr.Zero;
+                }
+                if (nvmlInitialized) {
+                    try { NvmlShutdown(); } catch { }
+                    nvmlInitialized = false;
+                    nvmlDevice = IntPtr.Zero;
+                }
+            }
+        }
+
         static void WorkerLoop() {
             try {
-                InitNvml();
-                InitFrameView();
-            } catch { }
-
-            while (isRunning) {
-                if (refCount <= 0) {
-                    Thread.Sleep(500);
-                    continue;
+                lock (nativeLifecycleLock) {
+                    if (isRunning) {
+                        try { InitNvml(); } catch { }
+                        try { InitFrameView(); } catch { }
+                    }
                 }
 
-                try {
-                    // 1. NVML
-                    if (!nvmlInitialized) InitNvml();
-                    if (nvmlInitialized && nvmlDevice != IntPtr.Zero) {
-                        uint gTemp;
-                        if (NvmlGetTemp(nvmlDevice, 0, out gTemp) == 0) {
-                            GpuTemp = gTemp;
-                        }
-
-                        NvmlUtilization util;
-                        if (NvmlGetUtilization(nvmlDevice, out util) == 0) {
-                            GpuLoad = util.gpu;
-                        }
-
-                        NvmlMemory mem;
-                        if (NvmlGetMemory(nvmlDevice, out mem) == 0) {
-                            VramUsed = mem.used / (1024.0 * 1024.0 * 1024.0);
-                            VramTotal = mem.total / (1024.0 * 1024.0 * 1024.0);
-                        }
+                while (isRunning) {
+                    if (refCount <= 0) {
+                        stopEvent.Wait(500);
+                        continue;
                     }
 
-                    // 2. FrameView SDK
-                    if (!fvInitialized) InitFrameView();
-                    if (fvInitialized && fvSession != IntPtr.Zero && fvSampleData != null && fvReadData != null && pTempBuf != IntPtr.Zero) {
-                        try {
-                            fvSampleData(fvSession, 0);
+                    try {
+                        // 1. NVML
+                        if (!isRunning) break;
+                        if (!nvmlInitialized) {
+                            lock (nativeLifecycleLock) {
+                                if (isRunning && !nvmlInitialized) InitNvml();
+                            }
+                        }
+                        if (isRunning && nvmlInitialized && nvmlDevice != IntPtr.Zero) {
+                            uint gTemp;
+                            if (NvmlGetTemp(nvmlDevice, 0, out gTemp) == 0) {
+                                GpuTemp = gTemp;
+                            }
 
-                            // CPU Package Temp
-                            Samples sTemp = new Samples {
-                                version = (uint)(Marshal.SizeOf<Samples>() | (1 << 16)),
-                                type = eCPUPkgTemp,
-                                mNumSamples = (IntPtr)1,
-                                mData = pTempBuf
-                            };
+                            NvmlUtilization util;
+                            if (NvmlGetUtilization(nvmlDevice, out util) == 0) {
+                                GpuLoad = util.gpu;
+                            }
 
-                            if (fvReadData(fvSession, ref sTemp, 1) == 0) {
-                                if (tempBuffer[0].mCPUPkgTemp > 0) {
-                                    CpuTemp = Math.Round(tempBuffer[0].mCPUPkgTemp);
+                            NvmlMemory mem;
+                            if (NvmlGetMemory(nvmlDevice, out mem) == 0) {
+                                VramUsed = mem.used / (1024.0 * 1024.0 * 1024.0);
+                                VramTotal = mem.total / (1024.0 * 1024.0 * 1024.0);
+                            }
+                        }
+
+                        // 2. FrameView SDK
+                        if (!isRunning) break;
+                        if (!fvInitialized) {
+                            lock (nativeLifecycleLock) {
+                                if (isRunning && !fvInitialized) InitFrameView();
+                            }
+                        }
+                        if (isRunning && fvInitialized && fvSession != IntPtr.Zero && fvSampleData != null && fvReadData != null && pTempBuf != IntPtr.Zero) {
+                            try {
+                                fvSampleData(fvSession, 0);
+
+                                // CPU Package Temp
+                                Samples sTemp = new Samples {
+                                    version = (uint)(Marshal.SizeOf<Samples>() | (1 << 16)),
+                                    type = eCPUPkgTemp,
+                                    mNumSamples = (IntPtr)1,
+                                    mData = pTempBuf
+                                };
+
+                                if (fvReadData(fvSession, ref sTemp, 1) == 0) {
+                                    if (tempBuffer[0].mCPUPkgTemp > 0) {
+                                        CpuTemp = Math.Round(tempBuffer[0].mCPUPkgTemp);
+                                    }
                                 }
-                            }
-                        } catch { }
+                            } catch { }
 
-                        // FPS активной игры
-                        try {
-                            uint fgPid = 0;
-                            IntPtr fgWnd = GetForegroundWindow();
-                            if (fgWnd != IntPtr.Zero) {
-                                GetWindowThreadProcessId(fgWnd, out fgPid);
-                            }
+                            // FPS активной игры
+                            try {
+                                if (!isRunning) break;
+                                uint fgPid = 0;
+                                IntPtr fgWnd = GetForegroundWindow();
+                                if (fgWnd != IntPtr.Zero) {
+                                    GetWindowThreadProcessId(fgWnd, out fgPid);
+                                }
 
-                            double detectedFps = 0;
-                            if (fgPid > 0 && pFpsBuf != IntPtr.Zero) {
-                                string fgName = GetProcessBaseName((int)fgPid);
-                                if (!IsNonGameProcess(fgName)) {
-                                    Samples sFps = new Samples {
-                                        version = (uint)(Marshal.SizeOf<Samples>() | (1 << 16)),
-                                        type = eAvgFPS,
-                                        mNumSamples = (IntPtr)fpsBuffer.Length,
-                                        mData = pFpsBuf
-                                    };
+                                double detectedFps = 0;
+                                if (fgPid > 0 && pFpsBuf != IntPtr.Zero) {
+                                    string fgName = GetProcessBaseName((int)fgPid);
+                                    if (!IsNonGameProcess(fgName)) {
+                                        Samples sFps = new Samples {
+                                            version = (uint)(Marshal.SizeOf<Samples>() | (1 << 16)),
+                                            type = eAvgFPS,
+                                            mNumSamples = (IntPtr)fpsBuffer.Length,
+                                            mData = pFpsBuf
+                                        };
 
-                                    if (fvReadData(fvSession, ref sFps, 1) == 0) {
-                                        long count = sFps.mNumSamples.ToInt64();
-                                        if (count > fpsBuffer.Length) count = fpsBuffer.Length;
-                                        for (int i = 0; i < count; i++) {
-                                            if ((int)fpsBuffer[i].mFPS.PID == (int)fgPid && fpsBuffer[i].mFPS.AvgFPS > 0) {
-                                                detectedFps = Math.Round(fpsBuffer[i].mFPS.AvgFPS);
-                                                break;
+                                        if (fvReadData(fvSession, ref sFps, 1) == 0) {
+                                            long count = sFps.mNumSamples.ToInt64();
+                                            if (count > fpsBuffer.Length) count = fpsBuffer.Length;
+                                            for (int i = 0; i < count; i++) {
+                                                if ((int)fpsBuffer[i].mFPS.PID == (int)fgPid && fpsBuffer[i].mFPS.AvgFPS > 0) {
+                                                    detectedFps = Math.Round(fpsBuffer[i].mFPS.AvgFPS);
+                                                    break;
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            Fps = detectedFps;
-                        } catch { }
-                    }
+                                Fps = detectedFps;
+                            } catch { }
+                        }
 
-                    // 3. Fallback to LibreHardwareMonitor web server if CPU temp not available
-                    if (CpuTemp <= 0) {
-                        try {
-                            using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:8085/data.json");
-                            using var resp = lhmClient.Send(req);
-                            if (resp.IsSuccessStatusCode) {
-                                using var stream = resp.Content.ReadAsStream();
-                                using var reader = new StreamReader(stream, Encoding.UTF8);
-                                string json = reader.ReadToEnd();
-                                int idx = json.IndexOf("\"CPU Package\"");
-                                if (idx < 0) idx = json.IndexOf("\"Core Average\"");
-                                if (idx < 0) idx = json.IndexOf("\"CPU Total\"");
-                                if (idx >= 0) {
-                                    int valIdx = json.IndexOf("\"Value\":", idx);
-                                    if (valIdx >= 0 && valIdx - idx < 200) {
-                                        int start = json.IndexOf('"', valIdx + 8) + 1;
-                                        int end = json.IndexOf('°', start);
-                                        if (start > 0 && end > start) {
-                                            string str = json.Substring(start, end - start).Trim().Replace(',', '.');
-                                            if (double.TryParse(str, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) && t > 0) {
-                                                CpuTemp = Math.Round(t);
+                        // 3. Fallback to LibreHardwareMonitor web server if CPU temp not available
+                        if (!isRunning) break;
+                        if (CpuTemp <= 0) {
+                            try {
+                                var token = lhmCts?.Token ?? CancellationToken.None;
+                                using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:8085/data.json");
+                                using var resp = lhmClient.Send(req, token);
+                                if (resp.IsSuccessStatusCode) {
+                                    using var stream = resp.Content.ReadAsStream(token);
+                                    using var reader = new StreamReader(stream, Encoding.UTF8);
+                                    string json = reader.ReadToEnd();
+                                    int idx = json.IndexOf("\"CPU Package\"");
+                                    if (idx < 0) idx = json.IndexOf("\"Core Average\"");
+                                    if (idx < 0) idx = json.IndexOf("\"CPU Total\"");
+                                    if (idx >= 0) {
+                                        int valIdx = json.IndexOf("\"Value\":", idx);
+                                        if (valIdx >= 0 && valIdx - idx < 200) {
+                                            int start = json.IndexOf('"', valIdx + 8) + 1;
+                                            int end = json.IndexOf('°', start);
+                                            if (start > 0 && end > start) {
+                                                string str = json.Substring(start, end - start).Trim().Replace(',', '.');
+                                                if (double.TryParse(str, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) && t > 0) {
+                                                    CpuTemp = Math.Round(t);
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                        } catch { }
-                    }
-                } catch { }
+                            } catch { }
+                        }
+                    } catch { }
 
-                Thread.Sleep(2000);
+                    if (!isRunning) break;
+                    stopEvent.Wait(2000);
+                }
+            } finally {
+                CleanupNative();
             }
-
-            // Cleanup on shutdown
-            if (fvInitialized && fvSession != IntPtr.Zero) {
-                try {
-                    fvStopSession?.Invoke(fvSession);
-                } catch { }
-            }
-            if (tempHandle.IsAllocated) {
-                try { tempHandle.Free(); } catch { }
-            }
-            if (fpsHandle.IsAllocated) {
-                try { fpsHandle.Free(); } catch { }
-            }
-            if (nvmlInitialized) {
-                try { NvmlShutdown(); } catch { }
-            }
-            try { lhmClient.Dispose(); } catch { }
         }
     }
 

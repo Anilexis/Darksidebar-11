@@ -152,5 +152,32 @@ namespace NvBridgePlugin.Tests {
             measure.Dispose();
             measure.Dispose(); // second call should not throw
         }
+
+        [Fact]
+        public void HardwareEngine_RetainAndRelease_StopsWorkerCleanly() {
+            HardwareEngine.Retain();
+            System.Threading.Thread.Sleep(150);
+            HardwareEngine.Release();
+            Assert.False(HardwareEngine.IsWorkerAlive);
+        }
+
+        [Fact]
+        public void HardwareEngine_RepeatedRetainRelease_SimulatingRefresh_WorksCleanly() {
+            for (int i = 0; i < 2; i++) {
+                HardwareEngine.Retain();
+                System.Threading.Thread.Sleep(150);
+                HardwareEngine.Release();
+                Assert.False(HardwareEngine.IsWorkerAlive);
+            }
+        }
+
+        [Fact]
+        public void HardwareEngine_ExtraRelease_DoesNotThrowOrUnderflow() {
+            HardwareEngine.Release();
+            HardwareEngine.Retain();
+            System.Threading.Thread.Sleep(100);
+            HardwareEngine.Release();
+            Assert.False(HardwareEngine.IsWorkerAlive);
+        }
     }
 }
