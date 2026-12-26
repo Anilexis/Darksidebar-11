@@ -40,7 +40,7 @@
 
 ### Вариант 1: Установка в 1 клик (.rmskin) — Рекомендуется
 
-1. Скачайте свежий релиз **`Darksidebar-11-v2.0.5.rmskin`** со страницы [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
+1. Скачайте свежий релиз **`Darksidebar-11-v2.0.6.rmskin`** со страницы [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
 2. Дважды кликните по скачанному файлу.
 3. В открывшемся стандартном установщике Rainmeter нажмите **Install**.
 4. Панель сразу появится на вашем рабочем столе!
@@ -91,7 +91,7 @@ scoop update darksidebar-11
    ```
 2. Запустите сборщик:
    ```powershell
-   .\build-package.ps1 -Version "2.0.5" -RebuildPlugin
+   .\build-package.ps1 -Version "2.0.6" -RebuildPlugin
    ```
    Готовый пакет `.rmskin` будет помещен в папку `dist/`.
 
