@@ -4,7 +4,7 @@
     "homepage": "https://github.com/Anilexis/Darksidebar-11",
     "license": "MIT",
     "url": "https://github.com/Anilexis/Darksidebar-11/releases/download/v2.0.8/Darksidebar-11-v2.0.8.rmskin",
-    "hash": "423503957A6182D20D8ADF14AF0FD5DD339A5A1F96506EE7EF0A86AC870E1456",
+    "hash": "37F7DFD7831ED39E7A7FE9C3AFA0B3FC8BF7A0EFA652728481C51D98EE0EAA93",
     "installer": {
         "script": [
             "# 1-Click mutual uninstallation of competing channel while preserving user settings",
