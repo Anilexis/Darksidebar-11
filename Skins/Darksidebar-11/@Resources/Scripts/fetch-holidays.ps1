@@ -6,6 +6,7 @@ param(
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
 $scriptsDir = $PSScriptRoot
 $resourcesDir = Split-Path $scriptsDir
@@ -64,9 +65,8 @@ if ($CountryCode -eq "RU") {
 
     try {
         $url = "https://isdayoff.ru/api/getdata?year=" + $Year + "&country=ru"
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/2.0.1")
-        $raw = $wc.DownloadString($url).Trim()
+        $resp = Invoke-WebRequest -Uri $url -Headers @{ "User-Agent" = "Darksidebar-11/2.0.8" } -TimeoutSec 6 -UseBasicParsing -ErrorAction Stop
+        $raw = ([string]$resp.Content).Trim()
         if ($raw.Length -ge 365) {
             $curDate = [DateTime]::new($Year, 1, 1)
             for ($i = 0; $i -lt $raw.Length; $i++) {
@@ -87,16 +87,10 @@ if ($CountryCode -eq "RU") {
 } else {
     try {
         $url = "https://date.nager.at/api/v3/PublicHolidays/" + $Year + "/" + $CountryCode
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "Mozilla/5.0 Darksidebar-11/2.0.1")
-        $wc.Encoding = [System.Text.Encoding]::UTF8
-        $jsonStr = $wc.DownloadString($url)
-        Add-Type -AssemblyName System.Web.Extensions
-        $jss = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-        $arr = $jss.DeserializeObject($jsonStr)
+        $arr = Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = "Darksidebar-11/2.0.8" } -TimeoutSec 6 -ErrorAction Stop
         foreach ($item in $arr) {
-            $d = $item["date"]
-            $name = if ($item["name"]) { $item["name"] } else { $item["localName"] }
+            $d = $item.date
+            $name = if ($item.name) { $item.name } else { $item.localName }
             if ($d -and $name) {
                 $holidays[$d] = $name
             }

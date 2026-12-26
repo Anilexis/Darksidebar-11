@@ -44,7 +44,6 @@ LangAppsTitle=ПРИЛОЖЕНИЯ ПО КЛИКУ
 LangAppCalendar=Календарь:
 LangAppWeather=Погода:
 LangAppSystem=Системное
-LangAppWeb=Браузер
 LangOpenCalendar=Открыть календарь
 LangOpenWeather=Открыть прогноз погоды
 

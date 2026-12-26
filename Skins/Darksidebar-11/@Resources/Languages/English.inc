@@ -45,7 +45,6 @@ LangAppsTitle=APP LAUNCHERS (ON CLICK)
 LangAppCalendar=Calendar:
 LangAppWeather=Weather:
 LangAppSystem=System
-LangAppWeb=Browser
 LangOpenCalendar=Open calendar
 LangOpenWeather=Open weather forecast
 

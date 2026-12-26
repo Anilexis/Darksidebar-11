@@ -5,7 +5,7 @@ param(
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls11 -bor [System.Net.SecurityProtocolType]::Tls
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
 $scriptsDir = $PSScriptRoot
 $resourcesDir = Split-Path $scriptsDir
@@ -99,14 +99,16 @@ $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
 
-if ($cityName -and $lat -ne 0.0) {
+if ($cityName -and ($lat -ne 0.0 -or $lon -ne 0.0)) {
     $latStr = $lat.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
     $lonStr = $lon.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
+    $safeCityName = $cityName -replace '\$', '$$$$'
+    $safeCountryName = $countryName -replace '\$', '$$$$'
 
     if (Test-Path $settingsPath) {
         $bytes = [System.IO.File]::ReadAllBytes($settingsPath)
         try { $content = $utf8Strict.GetString($bytes) } catch { $content = $cp1251.GetString($bytes) }
-        $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$cityName"
+        $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$safeCityName"
         $content = $content -replace '(?m)^WeatherLat=.*$', "WeatherLat=$latStr"
         $content = $content -replace '(?m)^WeatherLon=.*$', "WeatherLon=$lonStr"
 
@@ -116,7 +118,7 @@ if ($cityName -and $lat -ne 0.0) {
             $content += "`nWeatherCountryCode=$countryCode"
         }
         if ($content -match '(?m)^WeatherCountryName=.*$') {
-            $content = $content -replace '(?m)^WeatherCountryName=.*$', "WeatherCountryName=$countryName"
+            $content = $content -replace '(?m)^WeatherCountryName=.*$', "WeatherCountryName=$safeCountryName"
         } else {
             $content += "`nWeatherCountryName=$countryName"
         }
@@ -139,7 +141,7 @@ WeatherSearchFound=1
     # Автоматически обновляем праздники по найденной стране
     $fetchHolidays = Join-Path $scriptsDir "fetch-holidays.ps1"
     if (Test-Path $fetchHolidays) {
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $fetchHolidays -CountryCode $countryCode
+        & $fetchHolidays -CountryCode $countryCode
     }
 } else {
     $statusContent = @"

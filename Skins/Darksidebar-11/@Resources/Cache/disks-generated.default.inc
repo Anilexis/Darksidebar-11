@@ -5,26 +5,26 @@
 Measure=FreeDiskSpace
 Drive=C:
 Total=1
-UpdateDivider=10
+UpdateDivider=300
 
 [MeasureFreeC]
 Measure=FreeDiskSpace
 Drive=C:
-UpdateDivider=10
+UpdateDivider=15
 
 [MeasureUsedPercentC]
 Measure=Calc
-Formula=Round((MeasureTotalC - MeasureFreeC) / MeasureTotalC * 100)
+Formula=Round((MeasureTotalC - MeasureFreeC) / Max(MeasureTotalC, 1) * 100)
 MinValue=0
 MaxValue=100
-UpdateDivider=10
+UpdateDivider=15
 
 [MeasureFreePercentC]
 Measure=Calc
-Formula=Round(MeasureFreeC / MeasureTotalC * 100)
+Formula=Round(MeasureFreeC / Max(MeasureTotalC, 1) * 100)
 MinValue=0
 MaxValue=100
-UpdateDivider=10
+UpdateDivider=15
 IfCondition=MeasureFreePercentC < 10
 IfTrueAction=[!SetOption MeterDiskValueC FontColor "240,110,40,255"]
 IfFalseAction=[!SetOption MeterDiskValueC FontColor "#ColorTextSecondary#"]
@@ -33,12 +33,14 @@ IfFalseAction=[!SetOption MeterDiskValueC FontColor "#ColorTextSecondary#"]
 Meter=Shape
 X=12
 Y=631
-Shape=Rectangle 0,0,(#SkinWidth# - 24),20,2 | Fill Color 255,255,255,3 | StrokeWidth 0
-MouseOverAction=[!SetOption MeterDiskRowC Fill "Color 255,255,255,15"][!Redraw]
-MouseLeaveAction=[!SetOption MeterDiskRowC Fill "Color 255,255,255,3"][!Redraw]
+Shape=Rectangle 0,0,(#SkinWidth# - 24),20,2 | Extend HoverFill | StrokeWidth 0
+HoverFill=Fill Color 255,255,255,3
+MouseOverAction=[!SetOption MeterDiskRowC HoverFill "Fill Color 255,255,255,15"][!UpdateMeter MeterDiskRowC][!Redraw]
+MouseLeaveAction=[!SetOption MeterDiskRowC HoverFill "Fill Color 255,255,255,3"][!UpdateMeter MeterDiskRowC][!Redraw]
 LeftMouseUpAction=["explorer.exe" "C:"]
 ToolTipText="#LangOpenDisk# C:"
 Cursor=2
+UpdateDivider=-1
 
 [MeterDiskLabelC]
 Meter=String
@@ -50,6 +52,7 @@ FontWeight=600
 FontColor=#ColorTextPrimary#
 AntiAlias=1
 Text="System (C:)"
+UpdateDivider=-1
 
 [MeterDiskValueC]
 Meter=String
@@ -71,6 +74,7 @@ Meter=Shape
 X=18
 Y=645
 Shape=Rectangle 0,0,204,3,1 | Fill Color #ColorBarBg# | StrokeWidth 0
+UpdateDivider=-1
 
 [MeterDiskBarC]
 Meter=Bar

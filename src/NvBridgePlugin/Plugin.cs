@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -145,10 +146,12 @@ namespace NvBridgePlugin {
 
         static bool nvmlInitialized = false;
         static IntPtr nvmlDevice = IntPtr.Zero;
+        static long nextNvmlRetryTicks = 0;
 
         static bool fvInitialized = false;
         static IntPtr fvModule = IntPtr.Zero;
         static IntPtr fvSession = IntPtr.Zero;
+        static long nextFvRetryTicks = 0;
         static FvSampleDataDelegate? fvSampleData;
         static FvReadDataDelegate? fvReadData;
         static FvStopSessionDelegate? fvStopSession;
@@ -162,9 +165,31 @@ namespace NvBridgePlugin {
         static readonly object nativeLifecycleLock = new object();
         static readonly ManualResetEventSlim stopEvent = new ManualResetEventSlim(false);
         static CancellationTokenSource? lhmCts;
+        static long nextLhmProbeTicks = 0;
+        static uint lastFgPid = 0;
+        static bool lastFgIsNonGame = true;
         static readonly HttpClient lhmClient = new HttpClient { Timeout = TimeSpan.FromMilliseconds(350) };
 
         public static bool IsWorkerAlive => workerThread?.IsAlive ?? false;
+
+        static string CollapseWhitespace(string input) {
+            if (string.IsNullOrWhiteSpace(input)) return "";
+            var sb = new StringBuilder(input.Length);
+            bool prevSpace = false;
+            foreach (char ch in input) {
+                if (char.IsWhiteSpace(ch)) {
+                    if (sb.Length > 0 && !prevSpace) {
+                        sb.Append(' ');
+                        prevSpace = true;
+                    }
+                } else {
+                    sb.Append(ch);
+                    prevSpace = false;
+                }
+            }
+            if (sb.Length > 0 && sb[sb.Length - 1] == ' ') sb.Length--;
+            return sb.ToString();
+        }
 
         static string QueryProcessorName() {
             try {
@@ -174,10 +199,9 @@ namespace NvBridgePlugin {
                         StringBuilder sb = new StringBuilder(256);
                         uint cbData = (uint)(sb.Capacity * 2);
                         if (RegQueryValueEx(hKey, "ProcessorNameString", IntPtr.Zero, out _, sb, ref cbData) == 0) {
-                            string val = sb.ToString();
-                            string clean = System.Text.RegularExpressions.Regex.Replace(val, @"\s+", " ").Trim();
-                            clean = clean.Replace("(R)", "").Replace("(TM)", "").Trim();
-                            clean = System.Text.RegularExpressions.Regex.Replace(clean, @"\s+", " ");
+                            string clean = CollapseWhitespace(sb.ToString());
+                            clean = clean.Replace("(R)", "").Replace("(TM)", "");
+                            clean = CollapseWhitespace(clean);
                             if (clean.StartsWith("Intel ")) clean = clean.Substring(6).Trim();
                             if (!string.IsNullOrEmpty(clean)) return clean;
                         }
@@ -346,23 +370,27 @@ namespace NvBridgePlugin {
             }
         }
 
+        static readonly HashSet<string> NonGameProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "dwm", "explorer", "rainmeter", "applicationframehost",
+            "taskmgr", "cmd", "powershell", "pwsh",
+            "conhost", "windowsterminal", "system", "idle",
+            "chrome", "msedge", "firefox", "opera",
+            "brave", "vivaldi", "tor",
+            "code", "antigravity", "devenv", "rider64",
+            "idea64", "clion64", "pycharm64",
+            "notepad", "notepad++", "discord", "telegram",
+            "spotify", "steam", "steamwebhelper",
+            "epicgameslauncher", "galaxyclient", "battlenet",
+            "origin", "ea", "nvcontainer", "nvidia share",
+            "geforce_now", "librehardwaremonitor", "nvbridge", "lhmbridge"
+        };
+
         static bool IsNonGameProcess(string name) {
             if (string.IsNullOrEmpty(name)) return true;
-            if (name == "dwm" || name == "explorer" || name == "rainmeter" || name == "applicationframehost" ||
-                name == "taskmgr" || name == "cmd" || name == "powershell" || name == "pwsh" ||
-                name == "conhost" || name == "windowsterminal" || name == "system" || name == "idle" ||
-                name == "chrome" || name == "msedge" || name == "firefox" || name == "opera" ||
-                name == "brave" || name == "vivaldi" || name == "tor" ||
-                name == "code" || name == "antigravity" || name == "devenv" || name == "rider64" ||
-                name == "idea64" || name == "clion64" || name == "pycharm64" ||
-                name == "notepad" || name == "notepad++" || name == "discord" || name == "telegram" ||
-                name == "spotify" || name == "steam" || name == "steamwebhelper" ||
-                name == "epicgameslauncher" || name == "galaxyclient" || name == "battlenet" ||
-                name == "origin" || name == "ea" || name == "nvcontainer" || name == "nvidia share" ||
-                name == "geforce_now" || name == "librehardwaremonitor" || name == "nvbridge" || name == "lhmbridge") {
-                return true;
-            }
-            if (name.StartsWith("chrome") || name.StartsWith("msedge") || name.StartsWith("antigravity")) {
+            if (NonGameProcesses.Contains(name)) return true;
+            if (name.StartsWith("chrome", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("msedge", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("antigravity", StringComparison.OrdinalIgnoreCase)) {
                 return true;
             }
             return false;
@@ -401,6 +429,11 @@ namespace NvBridgePlugin {
                     nvmlInitialized = false;
                     nvmlDevice = IntPtr.Zero;
                 }
+                nextNvmlRetryTicks = 0;
+                nextFvRetryTicks = 0;
+                nextLhmProbeTicks = 0;
+                lastFgPid = 0;
+                lastFgIsNonGame = true;
             }
         }
 
@@ -408,8 +441,14 @@ namespace NvBridgePlugin {
             try {
                 lock (nativeLifecycleLock) {
                     if (isRunning) {
-                        try { InitNvml(); } catch { }
-                        try { InitFrameView(); } catch { }
+                        try {
+                            InitNvml();
+                            if (!nvmlInitialized) nextNvmlRetryTicks = Environment.TickCount64 + 60_000;
+                        } catch { nextNvmlRetryTicks = Environment.TickCount64 + 60_000; }
+                        try {
+                            InitFrameView();
+                            if (!fvInitialized) nextFvRetryTicks = Environment.TickCount64 + 60_000;
+                        } catch { nextFvRetryTicks = Environment.TickCount64 + 60_000; }
                     }
                 }
 
@@ -420,11 +459,16 @@ namespace NvBridgePlugin {
                     }
 
                     try {
+                        long nowTicks = Environment.TickCount64;
+
                         // 1. NVML
                         if (!isRunning) break;
-                        if (!nvmlInitialized) {
+                        if (!nvmlInitialized && nowTicks >= nextNvmlRetryTicks) {
                             lock (nativeLifecycleLock) {
-                                if (isRunning && !nvmlInitialized) InitNvml();
+                                if (isRunning && !nvmlInitialized) {
+                                    InitNvml();
+                                    if (!nvmlInitialized) nextNvmlRetryTicks = nowTicks + 60_000;
+                                }
                             }
                         }
                         if (isRunning && nvmlInitialized && nvmlDevice != IntPtr.Zero) {
@@ -447,9 +491,12 @@ namespace NvBridgePlugin {
 
                         // 2. FrameView SDK
                         if (!isRunning) break;
-                        if (!fvInitialized) {
+                        if (!fvInitialized && nowTicks >= nextFvRetryTicks) {
                             lock (nativeLifecycleLock) {
-                                if (isRunning && !fvInitialized) InitFrameView();
+                                if (isRunning && !fvInitialized) {
+                                    InitFrameView();
+                                    if (!fvInitialized) nextFvRetryTicks = nowTicks + 60_000;
+                                }
                             }
                         }
                         if (isRunning && fvInitialized && fvSession != IntPtr.Zero && fvSampleData != null && fvReadData != null && pTempBuf != IntPtr.Zero) {
@@ -482,8 +529,11 @@ namespace NvBridgePlugin {
 
                                 double detectedFps = 0;
                                 if (fgPid > 0 && pFpsBuf != IntPtr.Zero) {
-                                    string fgName = GetProcessBaseName((int)fgPid);
-                                    if (!IsNonGameProcess(fgName)) {
+                                    if (fgPid != lastFgPid) {
+                                        lastFgPid = fgPid;
+                                        lastFgIsNonGame = IsNonGameProcess(GetProcessBaseName((int)fgPid));
+                                    }
+                                    if (!lastFgIsNonGame) {
                                         Samples sFps = new Samples {
                                             version = (uint)(Marshal.SizeOf<Samples>() | (1 << 16)),
                                             type = eAvgFPS,
@@ -509,12 +559,14 @@ namespace NvBridgePlugin {
 
                         // 3. Fallback to LibreHardwareMonitor web server if CPU temp not available
                         if (!isRunning) break;
-                        if (CpuTemp <= 0) {
+                        if (CpuTemp <= 0 && nowTicks >= nextLhmProbeTicks) {
+                            bool lhmOk = false;
                             try {
                                 var token = lhmCts?.Token ?? CancellationToken.None;
                                 using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:8085/data.json");
                                 using var resp = lhmClient.Send(req, token);
                                 if (resp.IsSuccessStatusCode) {
+                                    lhmOk = true;
                                     using var stream = resp.Content.ReadAsStream(token);
                                     using var reader = new StreamReader(stream, Encoding.UTF8);
                                     string json = reader.ReadToEnd();
@@ -536,6 +588,9 @@ namespace NvBridgePlugin {
                                     }
                                 }
                             } catch { }
+                            if (!lhmOk) {
+                                nextLhmProbeTicks = nowTicks + 60_000;
+                            }
                         }
                     } catch { }
 
@@ -552,6 +607,7 @@ namespace NvBridgePlugin {
     public class MeasureInstance {
         public string Metric = "";
         IntPtr stringBuffer = IntPtr.Zero;
+        string? lastStringVal;
 
         [DllImport("Rainmeter.dll", EntryPoint = "RmReadString", CharSet = CharSet.Unicode)]
         static extern IntPtr RmReadString(IntPtr rm, string option, string defValue, bool replaceVariables = true);
@@ -600,15 +656,20 @@ namespace NvBridgePlugin {
                 val = HardwareEngine.Fps > 0 ? $"FPS: {HardwareEngine.Fps:0}" : "FPS: —";
             }
 
+            if (stringBuffer != IntPtr.Zero && val == lastStringVal) {
+                return stringBuffer;
+            }
             if (stringBuffer != IntPtr.Zero) {
                 Marshal.FreeHGlobal(stringBuffer);
                 stringBuffer = IntPtr.Zero;
             }
+            lastStringVal = val;
             stringBuffer = Marshal.StringToHGlobalUni(val);
             return stringBuffer;
         }
 
         public void Dispose() {
+            lastStringVal = null;
             if (stringBuffer != IntPtr.Zero) {
                 Marshal.FreeHGlobal(stringBuffer);
                 stringBuffer = IntPtr.Zero;

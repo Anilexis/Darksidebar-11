@@ -80,7 +80,7 @@ if ($content -match "(?m)^\s*FirstRunDone\s*=\s*1") {
     if (-not (Test-Path $disksInc)) {
         $updateDisks = Join-Path $scriptsDir "update-disks.ps1"
         if (Test-Path $updateDisks) {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $updateDisks
+            & $updateDisks
         }
     }
     return
@@ -105,22 +105,16 @@ $content = $content -replace "(?m)^FirstRunDone=.*$", "FirstRunDone=1"
 # 2. Update storage disks topology
 $updateDisks = Join-Path $scriptsDir "update-disks.ps1"
 if (Test-Path $updateDisks) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $updateDisks
+    & $updateDisks
 }
 
 # 3. Detect IP & weather coordinates
 $detectIp = Join-Path $scriptsDir "detect-weather-ip.ps1"
 if (Test-Path $detectIp) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $detectIp
+    & $detectIp
 }
 
-# 4. Align sidebar
-$alignSidebar = Join-Path $scriptsDir "align-sidebar.ps1"
-if (Test-Path $alignSidebar) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $alignSidebar
-}
-
-# 5. Mirror to persistent external backup
+# 4. Mirror to persistent external backup
 if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }
 Copy-Item $settingsPath $persistentSettings -Force
 $curDisks = Join-Path $resourcesDir "Cache\disks-generated.inc"

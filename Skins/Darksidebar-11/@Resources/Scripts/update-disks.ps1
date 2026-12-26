@@ -38,29 +38,29 @@ foreach ($d in $disks) {
     $sb.AppendLine("Measure=FreeDiskSpace") | Out-Null
     $sb.AppendLine("Drive=${letter}:") | Out-Null
     $sb.AppendLine("Total=1") | Out-Null
-    $sb.AppendLine("UpdateDivider=10") | Out-Null
+    $sb.AppendLine("UpdateDivider=300") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeasureFree$letter]") | Out-Null
     $sb.AppendLine("Measure=FreeDiskSpace") | Out-Null
     $sb.AppendLine("Drive=${letter}:") | Out-Null
-    $sb.AppendLine("UpdateDivider=10") | Out-Null
+    $sb.AppendLine("UpdateDivider=15") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeasureUsedPercent$letter]") | Out-Null
     $sb.AppendLine("Measure=Calc") | Out-Null
-    $sb.AppendLine("Formula=Round((MeasureTotal$letter - MeasureFree$letter) / MeasureTotal$letter * 100)") | Out-Null
+    $sb.AppendLine("Formula=Round((MeasureTotal$letter - MeasureFree$letter) / Max(MeasureTotal$letter, 1) * 100)") | Out-Null
     $sb.AppendLine("MinValue=0") | Out-Null
     $sb.AppendLine("MaxValue=100") | Out-Null
-    $sb.AppendLine("UpdateDivider=10") | Out-Null
+    $sb.AppendLine("UpdateDivider=15") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeasureFreePercent$letter]") | Out-Null
     $sb.AppendLine("Measure=Calc") | Out-Null
-    $sb.AppendLine("Formula=Round(MeasureFree$letter / MeasureTotal$letter * 100)") | Out-Null
+    $sb.AppendLine("Formula=Round(MeasureFree$letter / Max(MeasureTotal$letter, 1) * 100)") | Out-Null
     $sb.AppendLine("MinValue=0") | Out-Null
     $sb.AppendLine("MaxValue=100") | Out-Null
-    $sb.AppendLine("UpdateDivider=10") | Out-Null
+    $sb.AppendLine("UpdateDivider=15") | Out-Null
     $sb.AppendLine("IfCondition=MeasureFreePercent$letter < 10") | Out-Null
     $sb.AppendLine('IfTrueAction=[!SetOption MeterDiskValue' + $letter + ' FontColor "240,110,40,255"]') | Out-Null
     $sb.AppendLine('IfFalseAction=[!SetOption MeterDiskValue' + $letter + ' FontColor "#ColorTextSecondary#"]') | Out-Null
@@ -83,12 +83,14 @@ foreach ($d in $disks) {
     $sb.AppendLine("Meter=Shape") | Out-Null
     $sb.AppendLine("X=12") | Out-Null
     $sb.AppendLine("Y=$curY") | Out-Null
-    $sb.AppendLine("Shape=Rectangle 0,0,(#SkinWidth# - 24),20,2 | Fill Color 255,255,255,3 | StrokeWidth 0") | Out-Null
-    $sb.AppendLine('MouseOverAction=[!SetOption MeterDiskRow' + $letter + ' Fill "Color 255,255,255,15"][!Redraw]') | Out-Null
-    $sb.AppendLine('MouseLeaveAction=[!SetOption MeterDiskRow' + $letter + ' Fill "Color 255,255,255,3"][!Redraw]') | Out-Null
+    $sb.AppendLine("Shape=Rectangle 0,0,(#SkinWidth# - 24),20,2 | Extend HoverFill | StrokeWidth 0") | Out-Null
+    $sb.AppendLine("HoverFill=Fill Color 255,255,255,3") | Out-Null
+    $sb.AppendLine('MouseOverAction=[!SetOption MeterDiskRow' + $letter + ' HoverFill "Fill Color 255,255,255,15"][!UpdateMeter MeterDiskRow' + $letter + '][!Redraw]') | Out-Null
+    $sb.AppendLine('MouseLeaveAction=[!SetOption MeterDiskRow' + $letter + ' HoverFill "Fill Color 255,255,255,3"][!UpdateMeter MeterDiskRow' + $letter + '][!Redraw]') | Out-Null
     $sb.AppendLine('LeftMouseUpAction=["explorer.exe" "' + $letter + ':"]') | Out-Null
     $sb.AppendLine('ToolTipText="#LangOpenDisk# ' + $letter + ':"') | Out-Null
     $sb.AppendLine("Cursor=2") | Out-Null
+    $sb.AppendLine("UpdateDivider=-1") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeterDiskLabel$letter]") | Out-Null
@@ -101,6 +103,7 @@ foreach ($d in $disks) {
     $sb.AppendLine("FontColor=#ColorTextPrimary#") | Out-Null
     $sb.AppendLine("AntiAlias=1") | Out-Null
     $sb.AppendLine('Text="' + $label + '"') | Out-Null
+    $sb.AppendLine("UpdateDivider=-1") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeterDiskValue$letter]") | Out-Null
@@ -124,6 +127,7 @@ foreach ($d in $disks) {
     $sb.AppendLine("X=18") | Out-Null
     $sb.AppendLine("Y=$barY") | Out-Null
     $sb.AppendLine("Shape=Rectangle 0,0,204,3,1 | Fill Color #ColorBarBg# | StrokeWidth 0") | Out-Null
+    $sb.AppendLine("UpdateDivider=-1") | Out-Null
     $sb.AppendLine() | Out-Null
 
     $sb.AppendLine("[MeterDiskBar$letter]") | Out-Null

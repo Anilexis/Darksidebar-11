@@ -33,6 +33,12 @@ local lastLoadedYear = 0
 local lastLoadedCountry = ""
 local requestedFetch = {}
 
+local viewYear = 2026
+local viewMonth = 10
+local todayYear = 2026
+local todayMonth = 10
+local todayDay = 13
+
 local function setMeterOptions(meterName, opts)
     for k, v in pairs(opts) do
         SKIN:Bang("!SetOption", meterName, k, tostring(v))
@@ -111,12 +117,6 @@ function ReloadHolidays()
     loadHolidays(viewYear, false)
     RefreshGrid()
 end
-
-local viewYear = 2026
-local viewMonth = 10
-local todayYear = 2026
-local todayMonth = 10
-local todayDay = 13
 
 local colCenters = { 26, 58, 89, 120, 151, 182, 214 }
 local gridTop = 290

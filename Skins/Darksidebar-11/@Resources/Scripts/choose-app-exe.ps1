@@ -90,6 +90,7 @@ $selectedPath = [NativePicker]::Pick($title)
 if ($selectedPath) {
     $selectedPath = $selectedPath.Trim()
     if ($selectedPath) {
+        $safeSelectedPath = $selectedPath -replace '\$', '$$$$'
         $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         $cp1251 = [System.Text.Encoding]::GetEncoding(1251)
@@ -103,12 +104,12 @@ if ($selectedPath) {
                 $content += "`nCalendarAppType=Custom"
             }
             if ($content -match '(?m)^CalendarAppPath=.*$') {
-                $content = $content -replace '(?m)^CalendarAppPath=.*$', "CalendarAppPath=$selectedPath"
+                $content = $content -replace '(?m)^CalendarAppPath=.*$', "CalendarAppPath=$safeSelectedPath"
             } else {
                 $content += "`nCalendarAppPath=$selectedPath"
             }
             if ($content -match '(?m)^CalendarAction=.*$') {
-                $content = $content -replace '(?m)^CalendarAction=.*$', "CalendarAction=[`"$selectedPath`"]"
+                $content = $content -replace '(?m)^CalendarAction=.*$', "CalendarAction=[`"$safeSelectedPath`"]"
             } else {
                 $content += "`nCalendarAction=[`"$selectedPath`"]"
             }
@@ -129,12 +130,12 @@ if ($selectedPath) {
                 $content += "`nWeatherAppType=Custom"
             }
             if ($content -match '(?m)^WeatherAppPath=.*$') {
-                $content = $content -replace '(?m)^WeatherAppPath=.*$', "WeatherAppPath=$selectedPath"
+                $content = $content -replace '(?m)^WeatherAppPath=.*$', "WeatherAppPath=$safeSelectedPath"
             } else {
                 $content += "`nWeatherAppPath=$selectedPath"
             }
             if ($content -match '(?m)^WeatherAction=.*$') {
-                $content = $content -replace '(?m)^WeatherAction=.*$', "WeatherAction=[`"$selectedPath`"]"
+                $content = $content -replace '(?m)^WeatherAction=.*$', "WeatherAction=[`"$safeSelectedPath`"]"
             } else {
                 $content += "`nWeatherAction=[`"$selectedPath`"]"
             }
@@ -156,13 +157,5 @@ if ($selectedPath) {
         $persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
         if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }
         Copy-Item $settingsPath (Join-Path $persistentDir "Settings.inc") -Force
-
-        # Refresh skins to reflect changes
-        $rmExe = 'C:\Program Files\Rainmeter\Rainmeter.exe'
-        if (-not (Test-Path $rmExe)) { $rmExe = 'C:\Program Files (x86)\Rainmeter\Rainmeter.exe' }
-        if (Test-Path $rmExe) {
-            & $rmExe !Refresh "Darksidebar-11\Sidebar"
-            & $rmExe !Refresh "Darksidebar-11\Settings"
-        }
     }
 }

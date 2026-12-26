@@ -5,6 +5,8 @@ param(
     [string]$PersistentConfigDir = ""
 )
 
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+
 $scriptsDir = $PSScriptRoot
 $resourcesDir = Split-Path $scriptsDir
 $settingsPath = if ($SettingsFilePath) { $SettingsFilePath } else { Join-Path $resourcesDir "Settings.inc" }
@@ -37,10 +39,12 @@ try {
     } catch { }
 }
 
-if ($city -and $lat -ne 0.0) {
+if ($city -and ($lat -ne 0.0 -or $lon -ne 0.0)) {
     if (Test-Path $settingsPath) {
         $latStr = $lat.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
         $lonStr = $lon.ToString("0.0000", [System.Globalization.CultureInfo]::InvariantCulture)
+        $safeCity = $city -replace '\$', '$$$$'
+        $safeCountryName = $countryName -replace '\$', '$$$$'
 
         $utf8Strict = New-Object System.Text.UTF8Encoding($false, $true)
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -50,7 +54,7 @@ if ($city -and $lat -ne 0.0) {
         } catch {
             $content = [System.Text.Encoding]::GetEncoding(1251).GetString($bytes)
         }
-        $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$city"
+        $content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$safeCity"
         $content = $content -replace '(?m)^WeatherLat=.*$', "WeatherLat=$latStr"
         $content = $content -replace '(?m)^WeatherLon=.*$', "WeatherLon=$lonStr"
 
@@ -60,7 +64,7 @@ if ($city -and $lat -ne 0.0) {
             $content += "`nWeatherCountryCode=$countryCode"
         }
         if ($content -match '(?m)^WeatherCountryName=.*$') {
-            $content = $content -replace '(?m)^WeatherCountryName=.*$', "WeatherCountryName=$countryName"
+            $content = $content -replace '(?m)^WeatherCountryName=.*$', "WeatherCountryName=$safeCountryName"
         } else {
             $content += "`nWeatherCountryName=$countryName"
         }
@@ -76,7 +80,7 @@ if ($city -and $lat -ne 0.0) {
         # Обновляем праздники для определенной страны
         $fetchHolidays = Join-Path $scriptsDir "fetch-holidays.ps1"
         if ((Test-Path $fetchHolidays) -and (-not $SettingsFilePath)) {
-            & pwsh -NoProfile -ExecutionPolicy Bypass -File $fetchHolidays -CountryCode $countryCode
+            & $fetchHolidays -CountryCode $countryCode
         }
     }
 }

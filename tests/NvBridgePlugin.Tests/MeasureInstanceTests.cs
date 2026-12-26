@@ -179,5 +179,22 @@ namespace NvBridgePlugin.Tests {
             HardwareEngine.Release();
             Assert.False(HardwareEngine.IsWorkerAlive);
         }
+
+        [Fact]
+        public void GetString_CachesBufferWhenValueUnchanged_AndUpdatesOnChange() {
+            HardwareEngine.CpuTemp = 52;
+            var measure = new MeasureInstance { Metric = "cputemp" };
+
+            IntPtr ptr1 = measure.GetString();
+            IntPtr ptr2 = measure.GetString();
+            Assert.Equal(ptr1, ptr2);
+            Assert.Equal("52", Marshal.PtrToStringUni(ptr2));
+
+            HardwareEngine.CpuTemp = 61;
+            IntPtr ptr3 = measure.GetString();
+            Assert.Equal("61", Marshal.PtrToStringUni(ptr3));
+
+            measure.Dispose();
+        }
     }
 }

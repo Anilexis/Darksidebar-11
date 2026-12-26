@@ -96,7 +96,6 @@ if (Test-Path $stagingCache) {
     Remove-Item -Path (Join-Path $stagingCache "disks-vars.inc") -Force -ErrorAction SilentlyContinue
 
     [System.IO.File]::WriteAllText((Join-Path $stagingCache "weather-data.inc"), "[Variables]`r`n", $utf8NoBom)
-    [System.IO.File]::WriteAllText((Join-Path $stagingCache "hardware-data.inc"), "[Variables]`r`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $stagingCache "weather-search-status.inc"), "[Variables]`r`nWeatherSearchStatus=`r`nWeatherSearchFound=0`r`n", $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $stagingCache "holidays.lua"), "-- holidays cache`r`nreturn {}`r`n", $utf8NoBom)
 }

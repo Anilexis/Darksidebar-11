@@ -5,6 +5,7 @@ param(
 )
 
 $scriptsDir = $PSScriptRoot
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 $resourcesDir = Split-Path $scriptsDir
 $settingsPath = Join-Path $resourcesDir "Settings.inc"
 
@@ -53,7 +54,7 @@ $dictEnToRu = @{
     "Omsk" = "Омск"
     "Chelyabinsk" = "Челябинск"
     "Ufa" = "Уфа"
-    "Красноярск" = "Красноярск"
+    "Krasnoyarsk" = "Красноярск"
 }
 
 $newCity = $currentCity
@@ -86,10 +87,15 @@ if ($NewLang -eq "English") {
     }
 }
 
+$safeCity = $newCity -replace '\$', '$$$$'
 $content = $content -replace '(?m)^Language=.*$', "Language=$NewLang"
-$content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$newCity"
+$content = $content -replace '(?m)^WeatherCity=.*$', "WeatherCity=$safeCity"
 
 [System.IO.File]::WriteAllText($settingsPath, $content, $utf8NoBom)
+
+$persistentDir = "$env:APPDATA\Rainmeter\Darksidebar11-Config"
+if (-not (Test-Path $persistentDir)) { New-Item -ItemType Directory -Path $persistentDir -Force | Out-Null }
+Copy-Item $settingsPath (Join-Path $persistentDir "Settings.inc") -Force
 
 # Purge any WeatherCity from cache file so cache never overrides translated city
 $cachePath = Join-Path $resourcesDir "Cache\weather-data.inc"

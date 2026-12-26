@@ -9,9 +9,11 @@ local lastState = nil
 local lastTargetX = nil
 local lastTargetY = nil
 local lastDriftSig = nil
+local lastTopoSig = nil
 local driftRetries = 0
 
-local WATCHDOG_TICKS = 3
+local WATCHDOG_TICKS = 5
+local WORKAREA_TICKS = 15
 local RECHECK_TICKS = 3
 
 local function trim(s)
@@ -189,6 +191,7 @@ function Initialize()
     lastTargetX = nil
     lastTargetY = nil
     lastDriftSig = nil
+    lastTopoSig = nil
     driftRetries = 0
 end
 
@@ -333,7 +336,16 @@ function Update()
     end
 
     if tickCount % WATCHDOG_TICKS == 0 then
-        Align(false)
+        local topoSig = string.format("%s|%s|%s|%s|%s",
+            SKIN:ReplaceVariables("[$DisplayCount]"),
+            SKIN:ReplaceVariables("[$DisplayVirtualScreenX]"),
+            SKIN:ReplaceVariables("[$DisplayVirtualScreenY]"),
+            SKIN:ReplaceVariables("[$DisplayVirtualScreenW]"),
+            SKIN:ReplaceVariables("[$DisplayVirtualScreenH]"))
+        if topoSig ~= lastTopoSig or (tickCount % WORKAREA_TICKS == 0) then
+            lastTopoSig = topoSig
+            Align(false)
+        end
     end
 
     return 0
