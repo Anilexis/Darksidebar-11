@@ -41,7 +41,7 @@
 
 ### Option 1: 1-Click Install (.rmskin) — Recommended
 
-1. Download the latest **`Darksidebar-11-v2.0.4.rmskin`** from [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
+1. Download the latest **`Darksidebar-11-v2.0.5.rmskin`** from [GitHub Releases](https://github.com/Anilexis/Darksidebar-11/releases/latest).
 2. Double-click the downloaded file.
 3. Rainmeter's Skin Installer will open automatically. Click **Install**.
 4. The sidebar will immediately appear on your primary screen!
@@ -92,7 +92,7 @@ To compile the NativeAOT hardware telemetry plugin and build the `.rmskin` packa
    ```
 2. Build the package using PowerShell:
    ```powershell
-   .\build-package.ps1 -Version "2.0.4" -RebuildPlugin
+   .\build-package.ps1 -Version "2.0.5" -RebuildPlugin
    ```
    The resulting `.rmskin` file will be generated in the `dist/` directory.
 
